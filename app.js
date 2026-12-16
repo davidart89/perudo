@@ -212,7 +212,9 @@ const lastBid = () => Table.t.bids[Table.t.bids.length - 1] || null;
 const bidRules = g => ({ strict: Table.t.strict, palifico: g.palifico, total: g.total });
 const turn = g => { const l = lastBid(); return l ? Rules.nextAlive(g.left, l.i) : starter(g); };
 const pluralDie = (q, f) => `<span class="bidbig" aria-label="${Rules.say(q, f)}">${q}<em>×</em><img src="art/d${f}3.webp" alt=""></span>`;
-const tapSwitch = () => `<button class="switch box" role="switch" aria-checked="${!!Table.t.tap}" data-a="tap"><span>Bid in the app<small>${Table.t.tap ? 'Tap your bids. Works from anywhere.' : 'Off: bid out loud, same room or on a call.'}</small></span><i></i></button>`;
+const tapSwitch = () => `<button class="switch box" role="switch" aria-checked="${!!Table.t.tap}" data-a="tap"><span>Bid in the app<small>${Table.t.tap ? 'Tap your bids. Works from anywhere.' : 'Off: bid out loud, same room or on a call.'}</small></span><i></i></button>` + (Table.t.tap ? `<button class="switch box" role="switch" aria-checked="${anyone()}" data-a="anyone"><span>Anyone can call Perudo<small>${anyone() ? 'Any time, except on your own bid.' : 'Off: only the next player can call.'}</small></span><i></i></button>` : '');
+const anyone = () => Table.t.anyone !== false;
+const mayCall = (g, i) => { const l = lastBid(); return !waiting().length && g.left[i] > 0 && (!Table.t.tap || (!!l && l.i !== i && (anyone() || turn(g) === i))); };
 // The cups stay up for 5 seconds before anyone can move on. After 30, anyone can, in case a phone has gone.
 let up = { rid: '', at: 0, full: 0 }, choice = null;
 function verdict(g) { // tapped bids only: did the bid hold, and who pays?
@@ -298,8 +300,8 @@ function drawTableCup() {
     if (cup.phase === 'ready') { say = (!armed ? 'Tap the cup to pick it up' : motion === 'ok' ? (cup.n === 1 ? 'Last die. Shake for your life.' : 'Shake to roll') : 'Tap Roll to play') + (off || (start ? `<small>${start}</small>` : '')); b = `<button class="btn ${armed ? 'main' : ''}" data-a="roll">Roll ${cup.n === 1 ? 'your die' : cup.n + ' dice'}</button>`; }
     else {
       const w = waiting(), l = t.tap ? lastBid() : null, mine = t.tap && !w.length && turn(g) === i; say = l ? bidLine(g) + (off || `<small>${l.i === i ? 'Your bid' : name(l.i) + '’s bid'}. ${mine ? '<b>Your turn.</b>' : name(turn(g)) + ' is next.'}</small>`) : mine ? `You open the bidding${off || `<small>${g.palifico ? 'Palifico: you set the face and ones aren’t wild.' : g.total + ' dice in play.'}</small>`}` : (g.palifico ? 'Palifico' : g.total + ' dice in play') + (off || (start ? `<small>${start}</small>` : ''));
-      const peekB = `<button class="btn ${mine ? '' : 'main'}" id="peek">Hold to peek</button>`, noCall = w.length || (t.tap && (!l || l.i === i));
-      b = (mine ? bidPicker(g, peekB) : peekB) + (mine && !l ? '' : `<button class="btn ${sure ? 'hot' : ''}" data-a="dudo" ${noCall ? 'disabled' : ''}>${w.length ? (w.length < 3 ? 'Waiting for ' + esc(list(w.map(p => p.name))) : `Waiting for ${w.length} to roll`) : sure ? 'Tap again to lift every cup' : t.tap && !l ? 'Waiting for ' + name(turn(g)) + ' to open' : t.tap && l.i === i ? 'Waiting for the others' : 'Perudo! Lift all the cups'}</button>`);
+      const peekB = `<button class="btn ${mine ? '' : 'main'}" id="peek">Hold to peek</button>`, noCall = !mayCall(g, i);
+      b = (mine ? bidPicker(g, peekB) : peekB) + (mine && !l ? '' : `<button class="btn ${sure ? 'hot' : ''}" data-a="dudo" ${noCall ? 'disabled' : ''}>${w.length ? (w.length < 3 ? 'Waiting for ' + esc(list(w.map(p => p.name))) : `Waiting for ${w.length} to roll`) : sure ? 'Tap again to lift every cup' : t.tap && !l ? 'Waiting for ' + name(turn(g)) + ' to open' : t.tap && l.i === i ? 'Waiting for the others' : noCall ? 'Waiting for ' + name(turn(g)) : 'Perudo! Lift all the cups'}</button>`);
     }
   }
   // only touch the page when something changed, so a tap is never lost to a redraw
@@ -335,13 +337,14 @@ function drawTableScore() {
   });
   const top = t.phase === 'lobby' ? `<div class="card status"><b>${Table.code}</b><div><strong>Your table code</strong>Start the game from the Cup tab.</div></div>` : g.winner != null ? `<div class="card winner"><h3>Winner</h3><div class="big">${esc(t.players[g.winner].name)}</div><p class="dim">${esc(quip || WIN[0])}</p><button class="btn main" style="width:100%;margin-top:18px" data-a="deal">Play again</button></div>` : `<div class="card status ${g.palifico ? 'pal' : ''}"><b>${g.total}</b><div><strong>${g.palifico ? 'Palifico! Ones aren’t wild.' : 'dice in play'}</strong>${g.starter == null ? esc(t.players[t.first].name) + ' starts.' : esc(t.players[g.starter].name) + (g.palifico ? ' starts and sets the face.' : ' starts. ' + esc(quip))}</div></div>`;
   const bids = t.tap && t.bids.length ? `<div class="card bids"><h3>This round</h3>${t.bids.slice(-8).map(x => `<p><span>${esc(t.players[x.i].name)}</span>${Rules.say(x.q, x.f)}</p>`).join('')}${t.phase === 'open' && t.by ? `<p><span>${esc((t.players.find(p => p.id === t.by) || {}).name || '')}</span><b>Perudo!</b></p>` : ''}</div>` : '';
-  const html = top + rows.map(r => `<button class="player ${r.next && g.winner == null ? 'next' : ''} ${r.out ? 'faded' : ''}" data-a="sel" data-id="${esc(r.id)}"><span class="n">${esc(r.name)}${r.sub ? `<small>${r.sub}</small>` : ''}</span><span class="pips">${r.right}</span></button>${sel === r.id && r.id !== Table.me.id ? `<button class="btn hot" style="width:100%;margin-bottom:7px" data-a="kick" data-id="${esc(r.id)}">Remove ${esc(r.name)} from the table</button>` : ''}`).join('') + bids + (t.phase === 'open' || t.phase === 'pick' ? '' : `<div style="margin-top:12px">${tapSwitch()}</div>`) + foot;
+  const html = top + rows.map(r => `<button class="player ${r.next && g.winner == null ? 'next' : ''} ${r.out ? 'faded' : ''}" data-a="sel" data-id="${esc(r.id)}"><span class="n">${esc(r.name)}${r.sub ? `<small>${r.sub}</small>` : ''}</span><span class="pips">${r.right}</span></button>${sel === r.id && r.id !== Table.me.id ? `<button class="btn hot" style="width:100%;margin-bottom:7px" data-a="kick" data-id="${esc(r.id)}">Remove ${esc(r.name)} from the table</button>` : ''}`).join('') + bids + (t.phase === 'open' || t.phase === 'pick' ? '' : `<div class="stack" style="margin-top:12px">${tapSwitch()}</div>`) + foot;
   if (el.dataset.k !== 'table' || drawnScore !== html) { el.innerHTML = html; el.dataset.k = 'table'; } drawnScore = html;
 }
 function tableAction(a, b) {
   const t = Table.t; if (!a) return;
   if (a === 'deal') { if (Table.here().length > 1) Table.deal(); else { $('#say').innerHTML = 'You need someone to play with<small>Waiting for the others to reconnect.</small>'; } return; }
   if (a === 'dudo') {
+    if (t.phase !== 'roll' || !mayCall(tableGame(), seatNo())) return;
     if (!sure) { sure = setTimeout(() => { sure = 0; if (Table.on && cup.phase === 'hidden' && !peeking) drawCup(); }, 2600); Sound.tap(); return drawCup(); }
     clearTimeout(sure); sure = 0; return Table.dudo();
   }
@@ -356,6 +359,7 @@ function tableAction(a, b) {
   if (a === 'f') { choice.f = +b.dataset.f; return drawCup(); }
   if (a === 'faces') return go('score');
   if (a === 'tap') { store.set('tap', !t.tap); return Table.set({ tap: !t.tap, bids: [] }); }
+  if (a === 'anyone') { store.set('anyone', !anyone()); return Table.set({ anyone: !anyone() }); }
   if (a === 'sel') { sel = sel === b.dataset.id ? null : b.dataset.id; return drawScore(); }
   if (a === 'kick') { sel = null; Table.remove(b.dataset.id); return; }
   if (a === 'leave') {
@@ -380,7 +384,7 @@ async function seatMe(how) {
   if (!name) { err.textContent = 'Add your name first.'; return $('#myname').focus(); }
   if (how === 'join' && code.length !== 3) { err.textContent = 'The code is 3 digits.'; return $('#code').focus(); }
   Sound.init(); busy = true; document.querySelectorAll('#sheet .btn').forEach(b => b.disabled = true); err.textContent = how === 'join' ? 'Finding the table…' : 'Setting the table…';
-  let bad; try { bad = how === 'join' ? await Table.join(name, code) : await Table.create(name, { tap: store.get('tap', false), strict }); } catch (e) { bad = 'That didn’t work. Try again.'; }
+  let bad; try { bad = how === 'join' ? await Table.join(name, code) : await Table.create(name, { tap: store.get('tap', false), anyone: store.get('anyone', true), strict }); } catch (e) { bad = 'That didn’t work. Try again.'; }
   busy = false; document.querySelectorAll('#sheet .btn').forEach(b => b.disabled = false);
   if (bad) { Sound.bad(); err.textContent = bad; return; }
   Sound.good(); await new Promise(r => setTimeout(r, 500)); $('#sheet').hidden = true; go('cup');
@@ -402,7 +406,7 @@ function drawRules() {
   <div class="card"><h2>How to play</h2><ul>
     <li>Everyone starts with five dice. Shake, slam, and peek at your own.</li>
     <li>Bid on how many dice of one face there are <b>under all the cups</b>, like “six fours”. Ones are wild, so they count as any face.</li>
-    <li>Going round the table, raise the bid or call <b>Perudo</b> if you don’t believe it.</li>
+    <li>Going round the table, raise the bid or call <b>Perudo</b> if you don’t believe it. By default anyone but the bidder can call it at any time; with “Bid in the app” on, a switch limits it to the next player.</li>
     <li>On Perudo, all cups lift. If there are at least as many as the bid, the doubter loses a die. If there are fewer, the bidder does.</li>
     <li>Whoever lost the die starts the next round. If that knocked them out, the next player round starts.</li>
     <li>Last one with dice wins.</li></ul></div>

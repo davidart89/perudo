@@ -125,7 +125,7 @@ const Table = (() => {
       setName(name);
       for (let i = 0; i < 6; i++) {
         const code = String(100 + rand(900)), got = await look(code, 9000); if (got === 'offline') { Net.close(); return 'Can’t connect. Check your signal and try again.'; } if (got) continue;
-        const room = uid(); sit(code, room); put({ ver: 3, n: 0, room, phase: 'lobby', rid: uid(), players: [], ev: [], bids: [], by: null, first: 0, game: null, kicked: [], closed: false, tap: rules.tap, strict: rules.strict }); Net.close(); await Net.open(code, note, state); sendMe(); changed(null); return '';
+        const room = uid(); sit(code, room); put({ ver: 3, n: 0, room, phase: 'lobby', rid: uid(), players: [], ev: [], bids: [], by: null, first: 0, game: null, kicked: [], closed: false, tap: rules.tap, anyone: rules.anyone, strict: rules.strict }); Net.close(); await Net.open(code, note, state); sendMe(); changed(null); return '';
       }
       return 'Couldn’t find a free code. Try again.';
     },
