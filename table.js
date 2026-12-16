@@ -105,9 +105,10 @@ const Table = (() => {
   function drop(why) { const old = T; lost = why; seat = null; T = null; P = {}; mine = null; store.set('seat', null); store.set('table', null); Net.close(); changed(old); lost = ''; }
   const state = subscribed => { if (subscribed) { Net.send('hi', {}, false); if (seat) { sendT(); sendMe(); } } if (seat) changed(T); };
   const look = (code, ms) => new Promise(done => { // is anyone at this table?
-    T = null; P = {}; let t, soon; const end = v => { clearTimeout(t); clearTimeout(soon); resolve = null; done(v); };
+    T = null; P = {}; let t, soon; const ask = setInterval(() => Net.send('hi', {}, false), 1200); // keep asking, in case a relay is slow
+    const end = v => { clearInterval(ask); clearTimeout(t); clearTimeout(soon); resolve = null; done(v); };
     resolve = end; t = setTimeout(() => end(Net.up() ? null : 'offline'), ms);
-    Net.open(code, note, s => { if (s && !soon) soon = setTimeout(() => end(null), ms === 9000 ? 2600 : 5000); }).catch(() => end('offline'));
+    Net.open(code, note, s => { if (s && !soon) soon = setTimeout(() => end(null), ms === 9000 ? 2600 : 9000); }).catch(() => end('offline'));
   });
   function sit(code, room, host) { const j = Date.now(); seat = { code, room, joined: j }; mine = null; store.set('seat', seat); }
   const here = () => Object.values(P).filter(p => T && p.room === T.room && !p.left && !T.kicked.includes(p.id) && (p.id === me.id || Date.now() - p.ts < 10 * 60e3)).sort((a, b) => a.joined - b.joined || (a.id < b.id ? -1 : 1));
@@ -130,7 +131,7 @@ const Table = (() => {
       return 'Couldn’t find a free code. Try again.';
     },
     async join(name, code) {
-      setName(name); const got = await look(code, 10000);
+      setName(name); const got = await look(code, 15000);
       if (got === 'offline' || !got) { Net.close(); T = null; return got ? 'Can’t connect. Check your signal and try again.' : 'No table with that code. Check the number, and make sure everyone has closed and reopened the app to get the latest version.'; }
       if (got.kicked.includes(me.id)) { Net.close(); T = null; return 'You were removed from that table.'; }
       const keepP = P; sit(code, got.room); store.set('table', T); P = keepP; await Net.open(code, note, state); sendMe(); changed(null); return '';

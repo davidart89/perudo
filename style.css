@@ -36,6 +36,7 @@ nav [aria-current]{color:var(--bone);font-weight:600}
 @keyframes down{from{transform:translateY(-30%);opacity:0}}
 .back{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 8px;margin:0 0 6px -6px;font-size:16px;font-weight:600;justify-self:start;text-shadow:0 1px 5px #000}.back svg{width:24px;height:24px}
 .place{font:700 20px/1 var(--serif);font-variant-numeric:lining-nums;color:var(--bone)}
+.feel{position:relative;width:100%;display:grid;justify-items:center}.feel .btn{width:100%}.feel label{position:absolute;inset:0;opacity:0;overflow:hidden;cursor:pointer;touch-action:manipulation}.feel input{position:absolute;inset:0;width:100%;height:100%;margin:0}
 .btn.call{margin-top:6px;font:700 20px/1.2 var(--serif)}
 .hand{background:var(--lac);border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);padding:8px 14px}.hand p{display:flex;justify-content:space-between;align-items:center;min-height:32px;font:700 18px var(--serif)}
 #call{position:fixed;inset:0;z-index:15;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:calc(var(--st) + 40px) 22px calc(var(--sb) + 28px);background:radial-gradient(90% 60% at 50% 42%,#b3331f,#5c1408 60%,#2a0803);animation:callin .22s cubic-bezier(.2,.9,.3,1)}

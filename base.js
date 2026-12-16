@@ -19,6 +19,14 @@ const buzz = p => { try {
   if (!/iPhone|iPad|iPod/.test(navigator.userAgent)) return;
   let t = 0; (Array.isArray(p) ? p : [p]).forEach((ms, i) => { if (i % 2 === 0) t ? setTimeout(tick, t) : tick(); t += ms; });
 } catch (e) {} };
+// On iPhone, lay a real (invisible) switch over a button so the finger's own tap gives a tick.
+function feel(btn) {
+  if (!btn || btn.disabled || navigator.vibrate || !/iPhone|iPad|iPod/.test(navigator.userAgent)) return;
+  const w = document.createElement('div'), l = document.createElement('label'), i = document.createElement('input');
+  w.className = 'feel'; l.setAttribute('aria-hidden', 'true'); i.type = 'checkbox'; i.tabIndex = -1; i.setAttribute('switch', '');
+  btn.replaceWith(w); l.append(i); w.append(btn, l); let used = false;
+  i.onchange = () => { if (used) return; used = true; setTimeout(() => { used = false; btn.click(); }, 30); }; // let the tick play before the screen changes
+}
 const pick = a => a[Math.floor(Math.random() * a.length)];
 function rand(n) { // fair whole number 0..n-1
   const b = new Uint32Array(1), top = Math.floor(4294967296 / n) * n;

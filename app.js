@@ -99,7 +99,7 @@ function drawCup() {
   else { if (!line) line = remark(); say = line; b = '<button class="btn main" data-a="kept">Next round</button><button class="btn" data-a="lost">I lost a die</button>'; }
   $('#say').innerHTML = say; $('#buttons').innerHTML = b;
   drawn = {};
-  const pk = $('#peek'); if (pk) holdToPeek(pk);
+  const pk = $('#peek'); if (pk) holdToPeek(pk); feel($('#buttons .call'));
 }
 function holdToPeek(el) {
   el.onpointerdown = e => { if (e.button) return; Sound.init(); try { el.setPointerCapture(e.pointerId); } catch (x) {} peek(true); };
@@ -240,7 +240,7 @@ function drawCall() {
   if (!el.hidden) return;
   const by = t.players.find(p => p.id === t.by), l = t.tap ? lastBid() : null, me = t.by === Table.me.id;
   el.innerHTML = `<div><p class="who-called">${me ? 'You called' : by ? esc(by.name) + ' called' : 'Someone called'}</p><p class="shout">Perudo!</p>${l ? `<p class="on-bid">on ${t.players[l.i].id === Table.me.id ? 'your bid' : esc(t.players[l.i].name) + '’s bid'}</p>${pluralDie(l.q, l.f)}` : ''}</div><button class="btn main">See the dice</button>`;
-  $('#sheet').hidden = true; el.hidden = false; clearTimeout(callTimer); callTimer = setTimeout(seeDice, 4000); // opens by itself so nobody misses the count
+  feel(el.querySelector('.btn')); $('#sheet').hidden = true; el.hidden = false; clearTimeout(callTimer); callTimer = setTimeout(seeDice, 4000); // opens by itself so nobody misses the count
 }
 function seeDice() {
   clearTimeout(callTimer); callTimer = 0; if (!Table.on || Table.t.phase !== 'open' || viewed === Table.t.rid) return drawCall();
@@ -281,7 +281,7 @@ function onTable(old) {
     sel = null; if (t.rid !== old.rid) choice = null;
     const g = tableGame(), name = i => t.players[i].name;
     if (t.game !== old.game) { quip = ''; Sound.slam(5); hop = 'cup'; }
-    else if (t.phase === 'open' && old.phase !== 'open') { Sound.call(); buzz([90, 50, 90, 50, 200]); hop = 'cup'; }
+    else if (t.phase === 'open' && old.phase !== 'open') { Sound.call(); buzz([120, 50, 120, 70, 380]); hop = 'cup'; }
     else if (t.phase === 'roll' && t.rid === old.rid && t.bids.length > old.bids.length) { choice = null; if (turn(g) === seatNo() && g.left[seatNo()]) { Sound.good(); buzz([30, 60, 30]); } else Sound.tap(); }
     else if (t.ev.length > old.ev.length) {
       const p = t.ev[t.ev.length - 1][0]; buzz(30);
@@ -326,7 +326,7 @@ function drawTableCup() {
   }
   // only touch the page when something changed, so a tap is never lost to a redraw
   if (drawn.say !== say || !$('#say').innerHTML) $('#say').innerHTML = say;
-  if (drawn.b !== b || !$('#buttons').innerHTML) { $('#buttons').innerHTML = b; const pk = $('#peek'); if (pk) holdToPeek(pk); }
+  if (drawn.b !== b || !$('#buttons').innerHTML) { $('#buttons').innerHTML = b; const pk = $('#peek'); if (pk) holdToPeek(pk); feel($('#buttons .call')); }
   drawn = { say, b };
 }
 let drawn = {};
