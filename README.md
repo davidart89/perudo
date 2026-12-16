@@ -1,4 +1,4 @@
-# DArt’s Dice
+# Poesdo
 
 Perudo (liar’s dice) for phones.
 

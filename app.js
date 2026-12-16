@@ -369,7 +369,7 @@ function tableAction(a, b) {
 }
 $('#pill').onclick = () => {
   Sound.init(); Sound.tap(); const s = $('#sheet'), top = h => `<div class="top"><h2>${h}</h2><button class="icon" data-a="close" aria-label="Close">${svg('x')}</button></div>`;
-  s.innerHTML = Table.on ? `<div class="pane center" role="dialog" aria-modal="true" aria-label="Table ${Table.code}">${top('Your table')}<div class="code">${Table.code}</div><p class="dim">Friends open DArt’s Dice, tap <b>Play together</b> and type this code.</p></div>`
+  s.innerHTML = Table.on ? `<div class="pane center" role="dialog" aria-modal="true" aria-label="Table ${Table.code}">${top('Your table')}<div class="code">${Table.code}</div><p class="dim">Friends open Poesdo, tap <b>Play together</b> and type this code.</p></div>`
     : `<div class="pane" role="dialog" aria-modal="true" aria-label="Play together">${top('Play together')}<p class="dim">Everyone’s phone joins one table, in the same room or miles apart. The app counts the dice and keeps score.</p>
     <label class="field">Your name<input id="myname" maxlength="16" value="${esc(Table.me.name)}" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
     <div class="field">Got a code?<div class="row"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="000" autocomplete="off" aria-label="3-digit table code"><button class="btn main" data-a="join">Join</button></div></div>
@@ -443,7 +443,7 @@ $('#share').onclick = () => {
 $('#sheet').onclick = e => {
   const s = $('#sheet'), b = e.target.closest('button'); if (b && ['create', 'join'].includes(b.dataset.a)) return seatMe(b.dataset.a); if (e.target === s) s.hidden = true; if (!b) return; const a = b.dataset.a;
   if (a === 'close') s.hidden = true; if (a === 'copy') copy(b); if (a === 'how') { s.hidden = true; showInstall(); }
-  if (a === 'send') navigator.share({ title: 'DArt’s Dice', text: 'Perudo night. Your phone is the cup:', url: URL_ }).catch(() => {});
+  if (a === 'send') navigator.share({ title: 'Poesdo', text: 'Perudo night. Your phone is the cup:', url: URL_ }).catch(() => {});
 };
 let prompt_ = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt_ = e; if (!$('#install').hidden) showInstall(); });
@@ -453,10 +453,10 @@ function showInstall() {
   let body, play = 'Skip and play in the browser';
   if (!ios && !android) { body = `<p>Scan this with your phone to add the app.</p><img class="qr" src="art/qr.svg" alt="QR code for ${URL_}">`; play = 'Try it on this computer'; }
   else if (inApp) body = `<p>First, open this page in ${ios ? 'Safari' : 'Chrome'}.</p><ol class="steps">${li(svg('dots'), `Open this app’s menu and choose <b>Open in ${ios ? 'Safari' : 'browser'}</b>`, `No such option? Copy the link and paste it into ${ios ? 'Safari' : 'Chrome'}.`)}</ol><button class="btn main" style="width:100%" data-a="copy">Copy link</button>`;
-  else if (ios) body = `<p>Three taps and it’s an app. No App Store.</p><ol class="steps">${li(svg('share'), 'Tap <b>Share</b>', `Can’t see it? Tap ${svg('dots', 'in')} first, then Share.`)}${li(svg('add'), 'Tap <b>Add to Home Screen</b>', 'Scroll down the list, or tap View More, to find it.')}${li(img, 'Tap <b>Add</b>, then open DArt’s Dice from your home screen', 'Leave “Open as Web App” on if you see it.')}</ol><p class="dim">When it asks about motion, tap <b>Allow</b> so you can shake.</p>`;
-  else if (prompt_) body = `<p>One tap and it’s an app. No Play Store.</p><div class="stack"><button class="btn main" data-a="add">Install DArt’s Dice</button></div>`;
-  else body = `<p>Three taps and it’s an app. No Play Store.</p><ol class="steps">${li(svg('vdots'), 'Tap the <b>menu</b> in your browser', 'In Chrome it’s at the top right.')}${li(svg('add'), 'Tap <b>Add to home screen</b> or <b>Install app</b>')}${li(img, 'Tap <b>Install</b>, then open DArt’s Dice from your home screen')}</ol>`;
-  el.innerHTML = `<div class="inner"><img class="app" src="art/icon-512.png" alt=""><h2>${ios || android ? 'Put DArt’s Dice on your phone' : 'DArt’s Dice lives on your phone'}</h2>${body}<button class="link" data-a="play" style="margin-top:12px">${play}</button></div>`;
+  else if (ios) body = `<p>Three taps and it’s an app. No App Store.</p><ol class="steps">${li(svg('share'), 'Tap <b>Share</b>', `Can’t see it? Tap ${svg('dots', 'in')} first, then Share.`)}${li(svg('add'), 'Tap <b>Add to Home Screen</b>', 'Scroll down the list, or tap View More, to find it.')}${li(img, 'Tap <b>Add</b>, then open Poesdo from your home screen', 'Leave “Open as Web App” on if you see it.')}</ol><p class="dim">When it asks about motion, tap <b>Allow</b> so you can shake.</p>`;
+  else if (prompt_) body = `<p>One tap and it’s an app. No Play Store.</p><div class="stack"><button class="btn main" data-a="add">Install Poesdo</button></div>`;
+  else body = `<p>Three taps and it’s an app. No Play Store.</p><ol class="steps">${li(svg('vdots'), 'Tap the <b>menu</b> in your browser', 'In Chrome it’s at the top right.')}${li(svg('add'), 'Tap <b>Add to home screen</b> or <b>Install app</b>')}${li(img, 'Tap <b>Install</b>, then open Poesdo from your home screen')}</ol>`;
+  el.innerHTML = `<div class="inner"><img class="app" src="art/icon-512.png" alt=""><h2>${ios || android ? 'Put Poesdo on your phone' : 'Poesdo lives on your phone'}</h2>${body}<button class="link" data-a="play" style="margin-top:12px">${play}</button></div>`;
   el.hidden = false;
 }
 $('#install').onclick = async e => {
