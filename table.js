@@ -84,7 +84,7 @@ const Table = (() => {
   };
   const sendT = () => T && Net.send('table', T, true);
   function sendMe(extra) {
-    if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
+    if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name, cup: me.cup, mark: me.mark, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
     P[me.id] = mine; Net.send('p/' + me.id, mine, true);
   }
   function put(patch) { // change the shared table and tell everyone
@@ -140,7 +140,7 @@ const Table = (() => {
       setName(name);
       for (let i = 0; i < 6; i++) {
         const code = String(100 + rand(900)), got = await look(code, true); if (got === 'cancel') { Net.close(); T = null; return got; } if (got === 'offline') { Net.close(); return 'Can’t connect. Check your signal and try again.'; } if (got) continue;
-        const room = uid(); sit(code, room); put({ ver: 4, n: 0, room, phase: 'lobby', rid: uid(), players: [], ev: [], bids: [], by: null, first: 0, game: null, kicked: [], closed: false, tap: rules.tap, anyone: rules.anyone, strict: rules.strict }); sendMe(); changed(null); return '';
+        const room = uid(); sit(code, room); put({ ver: 4, n: 0, room, phase: 'lobby', rid: uid(), players: [], ev: [], bids: [], by: null, first: 0, game: null, kicked: [], closed: false, tap: rules.tap, anyone: rules.anyone, strict: rules.strict, look: rules.look }); sendMe(); changed(null); return '';
       }
       return 'Couldn’t find a free code. Try again.';
     },
@@ -150,6 +150,7 @@ const Table = (() => {
       if (got === 'offline' || !got) { Net.close(); T = null; return got ? 'Can’t connect. Check your signal and try again.' : 'No table with that code. Check the number, and make sure everyone has closed and reopened the app to get the latest version.'; }
       sit(code, got.room); store.set('table', T); sendMe(); sendT(); changed(null); return '';
     },
+    style(patch) { Object.assign(me, patch); store.set('me', me); sendMe(); }, // my cup: travels with my own note, so it never touches the game
     cancel() { if (resolve) resolve('cancel'); },
     dealIn() { if (T.phase === 'roll' && !T.ev.length && !T.bids.length && T.players.length < 8 && !T.players.some(p => p.id === me.id)) put({ players: unique([...T.players, { id: me.id, name: me.name }]) }); },
     deal() { const ps = unique(here().slice(0, 8).map(p => ({ id: p.id, name: p.name }))); round({ game: Date.now(), players: ps, ev: [], first: rand(ps.length) }); },

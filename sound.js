@@ -1,6 +1,6 @@
 // Every sound is made on the phone: bone on leather, wood knocks, a small charango.
 const Sound = (() => {
-  let ctx, out, on = true, clicks = [], strings = {}, noise;
+  let ctx, out, on = true, clicks = [], strings = {}, noise, cup = '', bell;
   const rnd = (a, b) => a + Math.random() * (b - a);
   function buffer(sec, fn) {
     const n = Math.floor(sec * ctx.sampleRate), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
@@ -58,20 +58,26 @@ const Sound = (() => {
     g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(gain, t + len * .4); g.gain.linearRampToValueAtTime(.0001, t + len);
     s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * .4); s.stop(t + len);
   }
+  // a copper cup rings, a wooden one knocks
+  function wall(when, gain) {
+    if (cup === 'copper') { bell = bell || buffer(.9, t => [[760, 1, 7], [1490, .7, 10], [2330, .5, 15], [3470, .35, 22]].reduce((s, [f, a, k]) => s + a * Math.sin(6.283 * f * t) * Math.exp(-k * t), 0) * .4 * Math.min(1, t * 3000)); play(bell, when, gain, rnd(.97, 1.04)); }
+    if (cup === 'wood') { thud(when, 620, 400, .07, gain * 1.3); play(clicks[5], when, gain * .8, .5, 1700); }
+  }
   const knock = (when, pitch, gain) => { thud(when, 420 * pitch, 190 * pitch, .11, gain); play(clicks[0], when, gain * .35, .55 * pitch, 1900); };
   const note = (f, when, gain) => play(strings[f] || (strings[f] = pluck(f)), when, gain, 1, 5200, rnd(-.3, .3));
   const strum = (fs, when, gain, up) => (up ? [...fs].reverse() : fs).forEach((f, i) => note(f, when + i * .017, gain));
   const safe = fn => (...a) => { if (ready()) try { fn(...a); } catch (e) {} };
   return {
-    init, set(v) { on = v; },
+    init, set(v) { on = v; }, cup(k) { cup = k; },
     // dice colliding in the cup: force 0..1, n dice
     rattle: safe((force, n) => {
       thud(0, 210, 120, .06, .18 + force * .4); // low enough to feel in the hand
+      wall(0, .06 + force * .16);
       const hits = 1 + Math.round(rnd(.4, 1) * Math.min(n, 5) * (.4 + force * .5));
       for (let i = 0; i < hits; i++) play(clicks[Math.random() * 12 | 0], rnd(0, .075), (.4 + force * .75) * rnd(.5, 1), rnd(.8, 1.25), 2600 + force * 3800, rnd(-.6, .6));
     }),
     slam: safe(n => {
-      thud(0, 150, 46, .34, .95); swish(0, .09, 1400, 320, 1); knock(0, 1.3, .7);
+      thud(0, 150, 46, .34, .95); swish(0, .09, 1400, 320, 1); knock(0, 1.3, .7); wall(0, .5);
       let t = .05; for (let i = 0; i < n + 3; i++) { play(clicks[Math.random() * 12 | 0], t, .8 * Math.pow(.8, i), rnd(.7, 1), 2300, rnd(-.4, .4)); t += rnd(.03, .08); }
     }),
     peek: safe(() => { swish(0, .2, 350, 1100, .3); play(clicks[3], .05, .14, .7, 1500); }),
