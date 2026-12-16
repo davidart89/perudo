@@ -1,21 +1,4 @@
 'use strict';
-const $ = s => document.querySelector(s);
-const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const store = {
-  get(k, d) { try { const v = JSON.parse(localStorage.getItem('perudo.' + k)); return v == null ? d : v; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('perudo.' + k, JSON.stringify(v)); } catch (e) {} }
-};
-const URL_ = 'https://davidart89.github.io/perudo/';
-const svg = (n, c) => `<svg${c ? ` class="${c}"` : ''} aria-hidden="true"><use href="#i-${n}"/></svg>`;
-const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
-const pick = a => a[Math.floor(Math.random() * a.length)];
-function rand(n) { // fair whole number 0..n-1
-  const b = new Uint32Array(1), top = Math.floor(4294967296 / n) * n;
-  do crypto.getRandomValues(b); while (b[0] >= top);
-  return b[0] % n;
-}
-const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-
 /* ---------- tabs ---------- */
 let tab = 'cup', typed = false;
 function go(t) {
@@ -30,16 +13,17 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => { Sound.i
 
 /* ---------- cup ---------- */
 // phase: ready (waiting for a shake) > hidden (rolled, under the cup) > open (revealed)
-let cup = store.get('cup', { phase: 'ready', n: 5, dice: [] });
+let cup = Table.on ? store.get('mcup', { phase: 'ready', n: 5, dice: [] }) : store.get('cup', { phase: 'ready', n: 5, dice: [] });
 let armed = false, motion = 'unknown', shaking = false, peeking = false, sure = 0, line = '';
 const stage = $('#stage');
 const SLOTS = { 1: [[180, 330]], 2: [[122, 328], [238, 332]], 3: [[92, 322], [180, 346], [268, 322]], 4: [[118, 284], [242, 284], [118, 376], [242, 376]], 5: [[92, 284], [180, 284], [268, 284], [134, 374], [226, 374]] };
-const save = () => store.set('cup', cup);
+const save = () => store.set(Table.on ? 'mcup' : 'cup', cup);
+const canRoll = () => cup.phase === 'ready' && cup.n > 0 && (!Table.on || Table.t.phase === 'roll');
 
 function roll() {
   const faces = Array.from({ length: cup.n }, () => 1 + rand(6)).sort((a, b) => a - b);
   cup.dice = faces.map((f, i) => { const [x, y] = SLOTS[cup.n][i]; return { f, y: y + rand(13) - 6, x: x + rand(13) - 6, v: rand(4), r: rand(13) - 6 }; });
-  cup.phase = 'hidden'; line = ''; save();
+  cup.phase = 'hidden'; line = ''; if (Table.on) { cup.rid = Table.t.rid; Table.rolled(cup.rid); } save();
 }
 async function arm() {
   Sound.init(); wake();
@@ -53,7 +37,7 @@ async function arm() {
 }
 let lastHit = 0, hits = 0, lastRattle = 0, began = 0, settle;
 function onMotion(e) {
-  if (tab !== 'cup' || cup.phase !== 'ready' || document.hidden || !$('#install').hidden || !$('#sheet').hidden) return;
+  if (tab !== 'cup' || !canRoll() || document.hidden || !$('#install').hidden || !$('#sheet').hidden) return;
   const a = e.acceleration, g = e.accelerationIncludingGravity; let m = 0;
   if (a && a.x != null) m = Math.hypot(a.x, a.y, a.z); else if (g && g.x != null) m = Math.abs(Math.hypot(g.x, g.y, g.z) - 9.8);
   const now = performance.now();
@@ -69,11 +53,11 @@ function onMotion(e) {
 }
 function startShake() { shaking = true; began = performance.now(); clearTimeout(settle); settle = setTimeout(endShake, 700); drawCup(); }
 function endShake() {
-  if (!shaking) return; shaking = false; hits = 0; roll(); Sound.slam(cup.n); buzz([45, 40, 18, 30, 10]); drawCup();
+  if (!shaking) return; shaking = false; hits = 0; if (!canRoll()) return drawCup(); roll(); Sound.slam(cup.n); buzz([45, 40, 18, 30, 10]); drawCup();
   stage.classList.add('landed'); setTimeout(() => stage.classList.remove('landed'), 320);
 }
 function rollForMe() {
-  if (shaking || cup.phase !== 'ready') return;
+  if (shaking || !canRoll()) return;
   shaking = true; drawCup(); let t = 0;
   const tick = setInterval(() => { Sound.rattle(.5 + .4 * Math.random(), cup.n); buzz(10); if (++t > 12) { clearInterval(tick); endShake(); } }, 75);
 }
@@ -97,9 +81,11 @@ function drawCup() {
   const p = cup.phase, out = cup.n === 0;
   stage.classList.toggle('open', p === 'open'); stage.classList.toggle('peek', peeking);
   stage.classList.toggle('shaking', shaking); stage.classList.toggle('idle', p === 'ready' && !shaking && !out);
+  $('#cup').classList.toggle('reveal', Table.on && ['open', 'pick'].includes(Table.t.phase));
   $('#dice').innerHTML = p === 'ready' ? '' : cup.dice.map((d, i) => `<g transform="translate(${d.x} ${d.y}) rotate(${d.r})"><image class="die" style="animation-delay:${.1 + i * .07}s" href="art/d${d.f}${d.v}.webp" x="-92" y="-92" width="184" height="184"/></g>`).join('');
   $('#dice').setAttribute('aria-label', p === 'open' || peeking ? cup.dice.map(d => d.f).join(', ') : '');
   $('#cupimg').setAttribute('aria-label', 'Dice cup');
+  if (Table.on) return drawTableCup();
   let say, b;
   const steps = `<div class="row"><span class="lbl">Your dice</span><div class="step"><button data-a="less" aria-label="One fewer die" ${cup.n <= 1 ? 'disabled' : ''}>−</button><b>${cup.n}</b><button data-a="more" aria-label="One more die" ${cup.n >= 5 ? 'disabled' : ''}>+</button></div>${cup.n < 5 ? '<button class="btn" data-a="fresh" style="flex:none">New game</button>' : ''}</div>`;
   if (out) { say = 'You’re out.<small>You’re now in charge of drinks and loud opinions.</small>'; b = '<button class="btn main" data-a="fresh">New game, five dice</button><button class="btn" data-a="oops">I’m not out, give me one back</button>'; }
@@ -122,7 +108,8 @@ holdToPeek($('#cupimg'));
 $('#cupimg').addEventListener('click', () => { if (cup.phase === 'ready') { if (!armed) { arm(); Sound.tap(); } } else arm(); });
 $('#buttons').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a;
-  arm(); if (!a) return;
+  arm(); if (!a || b.disabled) return;
+  if (Table.on && a !== 'roll') return tableAction(a, b);
   if (a === 'roll') return rollForMe();
   if (a === 'reveal') {
     if (!sure) { sure = setTimeout(() => { sure = 0; if (cup.phase === 'hidden') drawCup(); }, 2600); Sound.tap(); return drawCup(); }
@@ -149,8 +136,9 @@ function record(done) {
 }
 function drawScore(hit) {
   const el = $('#score');
+  if (Table.on) return drawTableScore();
   if (!game) {
-    el.innerHTML = `<div class="card"><h2>Who’s playing?</h2><p class="dim">One phone keeps score. Enter names in the order you’re sitting.</p><div style="margin-top:10px">${names.map((n, i) => `<div class="name"><span>${i + 1}</span><input value="${esc(n)}" data-i="${i}" placeholder="Name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" aria-label="Player ${i + 1}">${names.length > 2 ? `<button class="icon" data-a="del" data-i="${i}" aria-label="Remove player ${i + 1}">${svg('x')}</button>` : ''}</div>`).join('')}</div>
+    el.innerHTML = `<div class="card"><h2>Who’s playing?</h2><p class="dim">One phone keeps score. Enter names in the order you’re sitting. Or tap <b>Play together</b> up top to link everyone’s phones.</p><div style="margin-top:10px">${names.map((n, i) => `<div class="name"><span>${i + 1}</span><input value="${esc(n)}" data-i="${i}" placeholder="Name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" aria-label="Player ${i + 1}">${names.length > 2 ? `<button class="icon" data-a="del" data-i="${i}" aria-label="Remove player ${i + 1}">${svg('x')}</button>` : ''}</div>`).join('')}</div>
     <div class="stack">${names.length < 8 ? '<button class="btn" data-a="add">Add player</button>' : ''}<button class="btn main" data-a="start">Start game</button><p class="center" id="err" role="alert">${esc(quip)}</p></div></div>`;
     return;
   }
@@ -172,6 +160,7 @@ $('#score').addEventListener('keydown', e => {
 function begin(players) { game = { id: Date.now(), players, losses: [] }; quip = ''; store.set('game', game); }
 $('#score').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; Sound.init(); wake();
+  if (Table.on) return tableAction(b.dataset.a, b);
   if (b.dataset.p) {
     const p = +b.dataset.p, n = game.players[p]; game.losses.push(p); store.set('game', game);
     const s = Rules.gameState(game.players, game.losses); buzz(30);
@@ -210,6 +199,132 @@ function party() {
     for (const p of ps) { p.vy += .33 * d; p.vx *= .985; p.vy *= .985; p.x += p.vx + Math.sin(f * p.w) * d; p.y += p.vy; p.r += p.w; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.scale(1, Math.cos(f * p.w)); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * .66); x.restore(); }
     if (++f < 260 && !c.hidden) requestAnimationFrame(step); else c.hidden = true;
   })();
+}
+
+/* ---------- linked table ---------- */
+let sel = null, leaving = 0;
+const tableGame = () => Rules.gameState(Table.t.players, Table.t.ev.flat());
+const seatNo = () => Table.t.players.findIndex(p => p.id === Table.me.id);
+const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+function drawPill() {
+  const p = $('#pill'); p.innerHTML = Table.on ? `<i class="${Table.up ? 'ok' : ''}"></i>Table ${Table.code}` : 'Play together';
+  p.setAttribute('aria-label', Table.on ? `Table ${Table.code}, ${Table.up ? 'connected' : 'connecting'}` : 'Play together with linked phones');
+}
+function waiting() { // who still has to roll
+  const g = tableGame(); return Table.t.players.filter((p, i) => { if (!g.left[i]) return false; if (p.id === Table.me.id) return cup.rid !== Table.t.rid || cup.phase === 'ready'; const n = Table.note(p.id); return !n || n.rid !== Table.t.rid || !n.rolled; });
+}
+function shown() { // dice on the table once the cups are up
+  const g = tableGame(), res = {}; Table.t.players.forEach((p, i) => {
+    if (!g.left[i]) return; if (p.id === Table.me.id) { if (cup.rid === Table.t.rid && cup.dice.length) res[p.id] = cup.dice.map(d => d.f); return; }
+    const n = Table.note(p.id); if (n && n.rid === Table.t.rid && Array.isArray(n.dice)) res[p.id] = n.dice.map(Number).filter(f => f >= 1 && f <= 6).slice(0, 5);
+  }); return res;
+}
+function syncCup() { // make this phone's cup match the shared table
+  const t = Table.t, g = tableGame(), i = seatNo(), n = t.phase === 'lobby' ? 5 : i < 0 ? 0 : g.left[i];
+  if (cup.rid !== t.rid) { if (cup.phase !== 'ready' || cup.n !== n) cup = { phase: 'ready', n, dice: [] }; peek(false); }
+  else if (t.phase === 'open' && cup.phase === 'hidden') { peek(false); cup.phase = 'open'; }
+  if (t.phase === 'open' && cup.phase === 'open' && cup.rid === t.rid) { const me = Table.note(Table.me.id); if (!me || !me.dice || me.rid !== t.rid) Table.show(t.rid, cup.dice.map(d => d.f)); }
+  if (cup.phase === 'hidden' && cup.rid === t.rid) { const me = Table.note(Table.me.id); if (!me || me.rid !== t.rid || !me.rolled) Table.rolled(t.rid); } // after a restart, say we’ve rolled
+  save();
+}
+function onTable(old) {
+  drawPill(); const t = Table.t;
+  if (!Table.on) {
+    cup = store.get('cup', { phase: 'ready', n: 5, dice: [] }); shaking = false; line = ''; sel = null; game = store.get('game', null); go(tab);
+    if (Table.lost) $('#say').textContent = Table.lost; return;
+  }
+  syncCup(); let hop = null;
+  if (old && old !== t && old.room === t.room) {
+    sel = null; if (sure) { clearTimeout(sure); sure = 0; }
+    const g = tableGame(), name = i => t.players[i].name;
+    if (t.game !== old.game) { quip = ''; Sound.slam(5); hop = 'cup'; }
+    else if (t.phase === 'open' && old.phase !== 'open') { Sound.reveal(cup.n || 5); buzz([60, 40, 60]); hop = 'cup'; }
+    else if (t.ev.length > old.ev.length) {
+      const p = t.ev[t.ev.length - 1][0]; buzz(30);
+      if (g.winner != null) { quip = pick(WIN); Sound.win(); party(); hop = 'score'; }
+      else if (!g.left[p]) { quip = fill(OUT, name(p)); Sound.gone(); }
+      else if (g.palifico) { quip = ''; Sound.palifico(); } else { quip = fill(LOSE, name(p)); Sound.lose(); }
+    } else if (t.ev.length < old.ev.length) { quip = ''; hop = 'cup'; }
+    // everyone keeps the result, ready for lifetime wins
+    if (t.game) { const all = store.get('games', []), rest = all.filter(x => x.id !== t.game); if (g.winner != null) rest.push({ id: t.game, ended: new Date().toISOString(), players: t.players.map(p => p.name), winner: name(g.winner), order: [g.winner, ...[...g.out].reverse()].map(name), linked: true }); if (g.winner != null || rest.length !== all.length) store.set('games', rest); }
+  }
+  if (hop && hop !== tab && !typed) { const keep = !$('#confetti').hidden; go(hop); if (keep) $('#confetti').hidden = false; return; }
+  if (tab === 'cup' && !peeking && !shaking) drawCup(); if (tab === 'score') drawScore();
+}
+function drawTableCup() {
+  const t = Table.t, g = tableGame(), i = seatNo(), P = t.players, off = Table.up ? '' : '<small>Connecting…</small>'; let say = '', b = '';
+  const name = k => esc(P[k].name), big = (a, l, c) => `<button class="btn ${c || ''}" data-a="${a}">${l}</button>`;
+  if (t.phase === 'lobby') {
+    const h = Table.here(); say = `<span class="code" aria-label="Table code ${Table.code}">${Table.code}</span><small>${h.length > 1 ? 'At the table: ' + esc(list(h.map(p => p.name))) : 'Tell everyone the code. They tap Play together to join.'}</small>` + off;
+    b = `<button class="btn main" data-a="deal" ${h.length > 1 ? '' : 'disabled'}>${h.length > 1 ? `Start with ${Math.min(8, h.length)} players` : 'Waiting for friends'}</button>`;
+  } else if (g.winner != null) { say = `${name(g.winner)} wins!<small>${esc(quip)}</small>`; b = big('deal', 'Play again', 'main') + big('undo', 'Undo last die'); }
+  else if (t.phase === 'open' || t.phase === 'pick') {
+    const all = shown(), miss = P.filter((p, k) => g.left[k] && !all[p.id]).map(p => p.name), c = [0, 0, 0, 0, 0, 0, 0]; Object.values(all).flat().forEach(f => c[f]++);
+    const by = P.find(p => p.id === t.by);
+    say = t.phase === 'pick' ? 'Who lost the die?' : `${by ? esc(by.name) + ' called dudo' : 'Dudo!'}<small>${miss.length ? 'Waiting for dice from ' + esc(list(miss)) : g.palifico ? 'Palifico, so ones aren’t wild.' : 'Totals include the ones.'}</small>`;
+    b = (t.phase === 'open' ? `<div class="totals">${[1, 2, 3, 4, 5, 6].map(f => `<div aria-label="${c[f] + (f > 1 && !g.palifico ? c[1] : 0)} ${Rules.NAMES[f]}"><b>${c[f] + (f > 1 && !g.palifico ? c[1] : 0)}</b><img src="art/d${f}3.webp" alt=""></div>`).join('')}</div><p class="ask">Tap whoever lost a die</p>` : '') +
+      `<div class="who ${P.length > 4 || P.length === 3 ? 'many' : ''}">${P.map((p, k) => g.left[k] ? `<button class="btn" data-a="lose" data-i="${k}" data-rid="${t.rid}">${esc(p.name)}</button>` : '').join('')}</div>` + (t.phase === 'pick' && t.ev.length ? big('undo', 'Undo another') : '');
+  } else if (i < 0) { say = 'Game in progress<small>You’re in the next one. Follow along on Score.</small>' + off; }
+  else if (!g.left[i]) { say = `You’re out.<small>${esc(quip) || 'You’re now in charge of drinks and loud opinions.'}</small>` + off; }
+  else if (shaking) say = pick(['Shake it!', 'Give it some!', 'Wake them up!']);
+  else {
+    const start = g.starter == null ? '' : g.palifico ? `Palifico! ${name(g.starter)} sets the face. Ones aren’t wild.` : `${esc(quip)} ${name(g.starter)} starts.`;
+    if (cup.phase === 'ready') { say = (!armed ? 'Tap the cup to pick it up' : motion === 'ok' ? (cup.n === 1 ? 'Last die. Shake for your life.' : 'Shake to roll') : 'Tap Roll to play') + (off || (start ? `<small>${start}</small>` : '')); b = `<button class="btn ${armed ? 'main' : ''}" data-a="roll">Roll ${cup.n === 1 ? 'your die' : cup.n + ' dice'}</button>`; }
+    else {
+      const w = waiting(); say = (g.palifico ? 'Palifico' : g.total + ' dice in play') + (off || (start ? `<small>${start}</small>` : ''));
+      b = `<button class="btn main" id="peek">Hold to peek</button><button class="btn ${sure ? 'hot' : ''}" data-a="dudo" ${w.length ? 'disabled' : ''}>${w.length ? (w.length < 3 ? 'Waiting for ' + esc(list(w.map(p => p.name))) : `Waiting for ${w.length} to roll`) : sure ? 'Tap again to lift every cup' : 'Dudo! Lift all the cups'}</button>`;
+    }
+  }
+  $('#say').innerHTML = say; $('#buttons').innerHTML = b; const pk = $('#peek'); if (pk) holdToPeek(pk);
+}
+function drawTableScore() {
+  const t = Table.t, g = tableGame(), el = $('#score'), all = t.phase === 'open' ? shown() : {}, w = t.phase === 'roll' ? waiting() : [];
+  const foot = `<div class="row" style="margin-top:14px">${t.ev.length ? '<button class="btn" data-a="undo">Undo last die</button>' : ''}<button class="btn ${leaving ? 'hot' : ''}" data-a="leave">${leaving ? 'Tap again to leave' : 'Leave table'}</button></div><p class="dim center" style="margin-top:14px">Someone stuck or gone? Tap their name to remove them.</p>`;
+  const rows = t.phase === 'lobby' ? Table.here().map(p => ({ id: p.id, name: p.name, right: p.id === Table.me.id ? 'You' : Table.away(p.id) ? 'Away' : 'Here' })) : t.players.map((p, i) => {
+    const d = all[p.id], right = !g.left[i] ? 'Out' : d ? d.map(f => `<i class="f ${f === 1 ? 'ace' : ''}">${f}</i>`).join('') : [0, 1, 2, 3, 4].map(k => `<i class="${k < g.left[i] ? '' : 'off'}"></i>`).join('');
+    return { id: p.id, name: p.name, next: g.starter === i, out: !g.left[i], right, sub: g.left[i] && g.winner == null ? Table.away(p.id) ? 'Away' : w.includes(p) ? 'Not rolled yet' : t.phase === 'roll' ? 'Rolled' : '' : '' };
+  });
+  const top = t.phase === 'lobby' ? `<div class="card status"><b>${Table.code}</b><div><strong>Your table code</strong>Start the game from the Cup tab.</div></div>` : g.winner != null ? `<div class="card winner"><h3>Winner</h3><div class="big">${esc(t.players[g.winner].name)}</div><p class="dim">${esc(quip || WIN[0])}</p><button class="btn main" style="width:100%;margin-top:18px" data-a="deal">Play again</button></div>` : `<div class="card status ${g.palifico ? 'pal' : ''}"><b>${g.total}</b><div><strong>${g.palifico ? 'Palifico! Ones aren’t wild.' : 'dice in play'}</strong>${g.starter == null ? 'Anyone can open the bidding.' : esc(t.players[g.starter].name) + (g.palifico ? ' starts and sets the face.' : ' starts. ' + esc(quip))}</div></div>`;
+  el.innerHTML = top + rows.map(r => `<button class="player ${r.next && g.winner == null ? 'next' : ''} ${r.out ? 'faded' : ''}" data-a="sel" data-id="${esc(r.id)}"><span class="n">${esc(r.name)}${r.sub ? `<small>${r.sub}</small>` : ''}</span><span class="pips">${r.right}</span></button>${sel === r.id && r.id !== Table.me.id ? `<button class="btn hot" style="width:100%;margin-bottom:7px" data-a="kick" data-id="${esc(r.id)}">Remove ${esc(r.name)} from the table</button>` : ''}`).join('') + foot;
+}
+function tableAction(a, b) {
+  const t = Table.t; if (!a) return;
+  if (a === 'deal') { if (Table.here().length > 1) Table.deal(); else { $('#say').innerHTML = 'You need someone to play with<small>Waiting for the others to reconnect.</small>'; } return; }
+  if (a === 'dudo') {
+    if (!sure) { sure = setTimeout(() => { sure = 0; if (Table.on && cup.phase === 'hidden' && !peeking) drawCup(); }, 2600); Sound.tap(); return drawCup(); }
+    clearTimeout(sure); sure = 0; return Table.dudo();
+  }
+  if (a === 'lose') { if (b.dataset.rid === t.rid) Table.lose(+b.dataset.i); return; }
+  if (a === 'undo') return Table.undo();
+  Sound.tap();
+  if (a === 'sel') { sel = sel === b.dataset.id ? null : b.dataset.id; return drawScore(); }
+  if (a === 'kick') { sel = null; Table.remove(b.dataset.id); return; }
+  if (a === 'leave') {
+    if (!leaving) { leaving = setTimeout(() => { leaving = 0; if (Table.on && tab === 'score') drawScore(); }, 2600); return drawScore(); }
+    clearTimeout(leaving); leaving = 0; quip = ''; Table.leave();
+  }
+}
+$('#pill').onclick = () => {
+  Sound.init(); Sound.tap(); const s = $('#sheet'), top = h => `<div class="top"><h2>${h}</h2><button class="icon" data-a="close" aria-label="Close">${svg('x')}</button></div>`;
+  s.innerHTML = Table.on ? `<div class="pane center" role="dialog" aria-modal="true" aria-label="Table ${Table.code}">${top('Your table')}<div class="code">${Table.code}</div><p class="dim">Friends open Perudo, tap <b>Play together</b> and type this code.</p></div>`
+    : `<div class="pane" role="dialog" aria-modal="true" aria-label="Play together">${top('Play together')}<p class="dim">Everyone’s phone joins one table. Bid out loud; the app counts the dice and keeps score.</p>
+    <label class="field">Your name<input id="myname" maxlength="16" value="${esc(Table.me.name)}" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
+    <div class="field">Got a code?<div class="row"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="000" autocomplete="off" aria-label="3-digit table code"><button class="btn main" data-a="join">Join</button></div></div>
+    <p id="joinerr" role="alert"></p><button class="btn" style="width:100%" data-a="create">Start a new table</button></div>`;
+  s.classList.toggle('high', !Table.on); s.hidden = false;
+};
+$('#sheet').addEventListener('input', e => { typed = true; if (e.target.id === 'code') e.target.value = e.target.value.replace(/\D/g, ''); });
+$('#sheet').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); e.target.id === 'code' ? seatMe('join') : e.target.blur(); } });
+let busy = false;
+async function seatMe(how) {
+  if (busy) return; const name = $('#myname').value.trim(), code = $('#code').value, err = $('#joinerr');
+  if (!name) { err.textContent = 'Add your name first.'; return $('#myname').focus(); }
+  if (how === 'join' && code.length !== 3) { err.textContent = 'The code is 3 digits.'; return $('#code').focus(); }
+  Sound.init(); busy = true; document.querySelectorAll('#sheet .btn').forEach(b => b.disabled = true); err.textContent = how === 'join' ? 'Finding the table…' : 'Setting the table…';
+  let bad; try { bad = how === 'join' ? await Table.join(name, code) : await Table.create(name); } catch (e) { bad = 'That didn’t work. Try again.'; }
+  busy = false; document.querySelectorAll('#sheet .btn').forEach(b => b.disabled = false);
+  if (bad) { Sound.bad(); err.textContent = bad; return; }
+  Sound.good(); await new Promise(r => setTimeout(r, 500)); $('#sheet').hidden = true; go('cup');
 }
 
 /* ---------- rules ---------- */
@@ -256,12 +371,12 @@ async function copy(b) {
   try { await navigator.clipboard.writeText(URL_); b.textContent = 'Link copied'; } catch (e) { b.textContent = URL_.replace('https://', ''); }
 }
 $('#share').onclick = () => {
-  Sound.init(); Sound.tap(); const s = $('#sheet');
+  Sound.init(); Sound.tap(); const s = $('#sheet'); s.classList.remove('high');
   s.innerHTML = `<div class="pane" role="dialog" aria-modal="true" aria-label="Deal them in"><div class="top"><h2>Deal them in</h2><button class="icon" data-a="close" aria-label="Close">${svg('x')}</button></div><p class="dim">Friends scan this with their camera. The page shows them how to add the app.</p><img class="qr" src="art/qr.svg" alt="QR code for ${URL_}"><div class="stack">${navigator.share ? '<button class="btn main" data-a="send">Send the link</button>' : ''}<button class="btn" data-a="copy">Copy link</button>${installed ? '' : '<button class="btn" data-a="how">Add to this phone</button>'}</div><p class="dim center" style="margin-top:14px">No sound on iPhone? Turn off silent mode.</p></div>`;
   s.hidden = false;
 };
 $('#sheet').onclick = e => {
-  const s = $('#sheet'), b = e.target.closest('button'); if (e.target === s) s.hidden = true; if (!b) return; const a = b.dataset.a;
+  const s = $('#sheet'), b = e.target.closest('button'); if (b && ['create', 'join'].includes(b.dataset.a)) return seatMe(b.dataset.a); if (e.target === s) s.hidden = true; if (!b) return; const a = b.dataset.a;
   if (a === 'close') s.hidden = true; if (a === 'copy') copy(b); if (a === 'how') { s.hidden = true; showInstall(); }
   if (a === 'send') navigator.share({ title: 'Perudo', text: 'Perudo night. Your phone is the cup:', url: URL_ }).catch(() => {});
 };
@@ -294,5 +409,5 @@ addEventListener('blur', () => peek(false));
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 let first = 'cup', skip = false; try { first = sessionStorage.getItem('tab') || 'cup'; skip = !!sessionStorage.getItem('browser'); sessionStorage.removeItem('tab'); } catch (e) {}
-drawSound(); go(first); if (!installed && !skip) showInstall();
+drawSound(); drawPill(); Table.onChange(onTable); Table.resume(); if (Table.on) syncCup(); go(first); if (!installed && !skip) showInstall();
 for (let f = 1; f <= 6; f++) for (let i = 0; i < 4; i++) new Image().src = `art/d${f}${i}.webp`;

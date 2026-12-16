@@ -1,0 +1,147 @@
+// Linked tables. No accounts and no server of our own: phones pass small scrambled notes
+// through two free public message relays (MQTT over WebSocket), so either one can fail.
+// Every phone holds the whole table, so any phone can drop out and come back.
+// Dice are only ever sent once the cups are lifted.
+const Net = (() => {
+  const RELAYS = (window.PERUDO_RELAYS || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt']);
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  let links = [], topic = '', key = null, onNote = null, onState = null, run = 0;
+  const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+  function packet(head, body) {
+    const len = []; let n = body.length; do { let d = n % 128; n = n >> 7; if (n) d |= 128; len.push(d); } while (n);
+    const p = new Uint8Array(1 + len.length + body.length); p[0] = head; p.set(len, 1); p.set(body, 1 + len.length); return p;
+  }
+  function link(url, mine) {
+    const L = { up: false, ws: null, heard: 0, wait: 1000, timer: 0 };
+    L.close = () => { clearTimeout(L.timer); const w = L.ws; L.ws = null; L.up = false; if (w) { w.onopen = w.onclose = w.onmessage = w.onerror = null; try { w.close(); } catch (e) {} } };
+    L.retry = () => { L.close(); if (mine !== run) return; onState(); L.timer = setTimeout(L.open, L.wait); L.wait = Math.min(8000, L.wait * 1.7); };
+    L.send = p => { if (L.ws && L.ws.readyState === 1) try { L.ws.send(p); } catch (e) {} };
+    L.open = () => {
+      L.close(); if (mine !== run) return; let w; try { w = new WebSocket(url, 'mqtt'); } catch (e) { return L.retry(); }
+      L.ws = w; w.binaryType = 'arraybuffer'; L.heard = Date.now(); let left = new Uint8Array(0);
+      w.onopen = () => L.send(packet(0x10, [...str('MQTT'), 4, 2, 0, 60, ...str('prd' + [...crypto.getRandomValues(new Uint8Array(9))].map(x => x.toString(16).padStart(2, '0')).join(''))]));
+      w.onclose = w.onerror = L.retry;
+      w.onmessage = m => {
+        L.heard = Date.now(); const d = new Uint8Array(m.data), b = new Uint8Array(left.length + d.length); b.set(left); b.set(d, left.length); let i = 0;
+        while (i + 1 < b.length) {
+          let n = 0, mul = 1, j = i + 1, more = true; while (more && j < b.length) { n += (b[j] & 127) * mul; mul *= 128; more = !!(b[j++] & 128); }
+          if (more || j + n > b.length) break; handle(b[i], b.subarray(j, j + n)); i = j + n;
+        }
+        left = b.slice(i);
+      };
+      const handle = (h, p) => {
+        const k = h >> 4;
+        if (k === 2) { if (p[1] !== 0) return L.retry(); L.up = true; L.wait = 1000; L.send(packet(0x82, [0, 1, ...str(topic + '/#'), 0])); }
+        else if (k === 9) onState(true);
+        else if (k === 3) { const tl = p[0] << 8 | p[1], at = 2 + tl + ((h >> 1 & 3) ? 2 : 0), name = dec.decode(p.subarray(2, 2 + tl)); if (p.length > at) read(name.slice(topic.length + 1), p.slice(at), mine); }
+      };
+    };
+    return L;
+  }
+  async function read(sub, data, mine) {
+    try { const t = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(0, 12) }, key, data.slice(12)); if (mine === run) onNote(sub, JSON.parse(dec.decode(t))); } catch (e) {}
+  }
+  setInterval(() => links.forEach(L => { if (!L.ws) return; if (Date.now() - L.heard > 45000) L.retry(); else if (L.up) L.send(packet(0xC0, [])); }), 15000);
+  return {
+    async open(code, note, state) {
+      this.close(); const mine = run; onNote = note; onState = state;
+      const raw = await crypto.subtle.importKey('raw', enc.encode('perudo table ' + code), 'PBKDF2', false, ['deriveBits']);
+      const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode('rosewood'), iterations: 60000, hash: 'SHA-256' }, raw, 384));
+      const k = await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']);
+      if (mine !== run) return; key = k; topic = 'prd/' + [...bits.slice(32, 44)].map(x => x.toString(16).padStart(2, '0')).join('');
+      links = RELAYS.map(u => link(u, mine)); links.forEach(L => L.open());
+    },
+    close() { run++; links.forEach(L => L.close()); links = []; },
+    wake() { links.forEach(L => { if (!L.up || Date.now() - L.heard > 5000) { L.wait = 1000; L.open(); } }); },
+    up: () => links.some(L => L.up),
+    async send(sub, obj, keep) {
+      const iv = crypto.getRandomValues(new Uint8Array(12)), k = key, t = topic, ls = links; if (!k) return;
+      const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, enc.encode(JSON.stringify(obj))));
+      const p = packet(keep ? 0x31 : 0x30, [...str(t + '/' + sub), ...iv, ...c]); ls.forEach(L => L.up && L.send(p));
+    }
+  };
+})();
+
+const Table = (() => {
+  const uid = () => [...crypto.getRandomValues(new Uint8Array(6))].map(x => x.toString(36).padStart(2, '0')).join('');
+  let me = store.get('me', null); if (!me) { me = { id: uid(), name: '' }; store.set('me', me); }
+  // seat: the table this phone is sitting at. T: shared table. P: each player's own note.
+  let seat = store.get('seat', null), T = seat ? store.get('table', null) : null, P = {}, mine = null, changed = () => {}, lastFix = 0, resolve = null;
+  if (!T) seat = null;
+  const LIFE = 6 * 3600e3, fresh = t => t && !t.closed && Date.now() - t.ts < LIFE;
+  const newer = (a, b) => !b || a.v > b.v || (a.v === b.v && a.w > b.w);
+  const sendT = () => T && Net.send('table', T, true);
+  function sendMe(extra) {
+    if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
+    P[me.id] = mine; Net.send('p/' + me.id, mine, true);
+  }
+  function put(patch) { // change the shared table and tell everyone
+    const old = T; T = Object.assign({}, T, patch, { v: Math.max((T ? T.v : 0) + 1, Date.now()), w: me.id, ts: Date.now() });
+    store.set('table', T); sendT(); changed(old);
+  }
+  function note(sub, d) {
+    if (sub === 'hi') { if (seat) { sendT(); sendMe(); } return; }
+    if (sub === 'table') {
+      if (!d || typeof d.v !== 'number' || !Array.isArray(d.players) || !Array.isArray(d.ev)) return;
+      if (resolve) { if (newer(d, T)) T = d; if (fresh(T)) resolve(T); return; }
+      if (!seat) return;
+      if (!newer(d, T)) { if (newer(T, d) && Date.now() - lastFix > 3000) { lastFix = Date.now(); sendT(); } return; }
+      if (d.room !== seat.room) return drop('That table has closed.');
+      const old = T; T = d; store.set('table', T);
+      if (T.kicked.includes(me.id)) return drop('You were removed from the table.');
+      changed(old);
+    } else if (sub.startsWith('p/') && d && d.id === sub.slice(2) && d.id !== me.id && typeof d.name === 'string') {
+      const was = P[d.id]; if (was && was.ts >= d.ts) return; P[d.id] = d; d.name = d.name.slice(0, 16); if (seat) changed(T);
+    }
+  }
+  let lost = '';
+  function drop(why) { const old = T; lost = why; seat = null; T = null; P = {}; mine = null; store.set('seat', null); store.set('table', null); Net.close(); changed(old); lost = ''; }
+  const state = subscribed => { if (subscribed) { Net.send('hi', {}, false); if (seat) { sendT(); sendMe(); } } if (seat) changed(T); };
+  const look = (code, ms) => new Promise(done => { // is anyone at this table?
+    T = null; P = {}; let t, soon; const end = v => { clearTimeout(t); clearTimeout(soon); resolve = null; done(v); };
+    resolve = end; t = setTimeout(() => end(Net.up() ? null : 'offline'), ms);
+    Net.open(code, note, s => { if (s && !soon) soon = setTimeout(() => end(null), ms === 9000 ? 2600 : 5000); }).catch(() => end('offline'));
+  });
+  function sit(code, room, host) { const j = Date.now(); seat = { code, room, joined: j }; mine = null; store.set('seat', seat); }
+  const here = () => Object.values(P).filter(p => T && p.room === T.room && !p.left && !T.kicked.includes(p.id) && (p.id === me.id || Date.now() - p.ts < 10 * 60e3)).sort((a, b) => a.joined - b.joined || (a.id < b.id ? -1 : 1));
+  setInterval(() => { if (seat) { sendMe(); sendT(); changed(T); } }, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && seat) { Net.wake(); sendMe(); } });
+  addEventListener('online', () => seat && Net.wake());
+  const setName = n => { me.name = n; store.set('me', me); };
+  return {
+    get on() { return !!seat; }, get t() { return T; }, get code() { return seat && seat.code; }, get me() { return me; }, get up() { return Net.up(); }, get lost() { return lost; },
+    here, note: id => { const p = P[id]; return p && T && p.room === T.room ? p : null; },
+    away: id => id !== me.id && (!P[id] || P[id].left || Date.now() - P[id].ts > 50000),
+    onChange(f) { changed = f; },
+    resume() { if (seat) Net.open(seat.code, note, state); },
+    async create(name) {
+      setName(name);
+      for (let i = 0; i < 6; i++) {
+        const code = String(100 + rand(900)), got = await look(code, 9000); if (got === 'offline') { Net.close(); return 'Can’t connect. Check your signal and try again.'; } if (got) continue;
+        const room = uid(); sit(code, room); put({ room, phase: 'lobby', rid: uid(), players: [], ev: [], kicked: [], closed: false }); Net.close(); await Net.open(code, note, state); sendMe(); changed(null); return '';
+      }
+      return 'Couldn’t find a free code. Try again.';
+    },
+    async join(name, code) {
+      setName(name); const got = await look(code, 10000);
+      if (got === 'offline' || !got) { Net.close(); T = null; return got ? 'Can’t connect. Check your signal and try again.' : 'No table with that code. Check the number and try again.'; }
+      if (got.kicked.includes(me.id)) { Net.close(); T = null; return 'You were removed from that table.'; }
+      const keepP = P; sit(code, got.room); store.set('table', T); P = keepP; await Net.open(code, note, state); sendMe(); changed(null); return '';
+    },
+    deal() { put({ phase: 'roll', game: Date.now(), rid: uid(), players: here().slice(0, 8).map(p => ({ id: p.id, name: p.name })), ev: [], by: null }); },
+    rolled(rid) { sendMe({ rid, rolled: true, dice: null }); },
+    show(rid, dice) { sendMe({ rid, rolled: true, dice }); },
+    dudo() { if (T.phase === 'roll') put({ phase: 'open', by: me.id }); },
+    lose(i) { if (T.phase === 'open' || T.phase === 'pick') put({ phase: 'roll', rid: uid(), ev: [...T.ev, [i]], by: null }); },
+    undo() { if (T.ev.length) put({ phase: 'pick', rid: uid(), ev: T.ev.slice(0, -1), by: null }); },
+    remove(id) {
+      const i = T.players.findIndex(p => p.id === id), g = Rules.gameState(T.players, T.ev.flat()), patch = id === me.id ? {} : { kicked: [...T.kicked, id] };
+      if (T.phase !== 'lobby' && i >= 0 && g.left[i] > 0 && g.winner == null) Object.assign(patch, { phase: 'roll', rid: uid(), by: null, ev: [...T.ev, Array(g.left[i]).fill(i)] });
+      if (Object.keys(patch).length) put(patch);
+    },
+    async leave() {
+      this.remove(me.id); const last = here().length < 2; if (last) put({ closed: true }); sendMe({ left: true, dice: null });
+      await new Promise(r => setTimeout(r, 250)); drop('');
+    }
+  };
+})();
