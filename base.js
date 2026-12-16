@@ -7,7 +7,18 @@ const store = {
 };
 const URL_ = 'https://davidart89.github.io/perudo/';
 const svg = (n, c) => `<svg${c ? ` class="${c}"` : ''} aria-hidden="true"><use href="#i-${n}"/></svg>`;
-const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+// Android vibrates. iPhones have no vibration for web apps, but up to iOS 26.4 flipping a hidden
+// switch gives a tick. From iOS 26.5 Apple only allows that for a real finger tap, so it does nothing there.
+let ticker = null;
+const tick = () => {
+  if (!ticker) { ticker = document.createElement('label'); ticker.setAttribute('aria-hidden', 'true'); ticker.style.display = 'none'; const i = document.createElement('input'); i.type = 'checkbox'; i.tabIndex = -1; i.setAttribute('switch', ''); ticker.append(i); document.body.append(ticker); }
+  ticker.click();
+};
+const buzz = p => { try {
+  if (navigator.vibrate) return void navigator.vibrate(p);
+  if (!/iPhone|iPad|iPod/.test(navigator.userAgent)) return;
+  let t = 0; (Array.isArray(p) ? p : [p]).forEach((ms, i) => { if (i % 2 === 0) t ? setTimeout(tick, t) : tick(); t += ms; });
+} catch (e) {} };
 const pick = a => a[Math.floor(Math.random() * a.length)];
 function rand(n) { // fair whole number 0..n-1
   const b = new Uint32Array(1), top = Math.floor(4294967296 / n) * n;

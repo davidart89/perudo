@@ -85,7 +85,7 @@ const Table = (() => {
     const old = T; T = Object.assign({}, T, patch, { v: T && !patch.room ? T.v + 1 : Math.max((T ? T.v : 0) + 1, Date.now()), w: me.id, ts: Date.now() });
     store.set('table', T); sendT(); changed(old);
   }
-  const round = patch => put(Object.assign({ phase: 'roll', rid: uid(), n: T.n + 1, bids: [], by: null }, patch)); // every new round gets a fresh id
+  const round = patch => put(Object.assign({ phase: 'roll', rid: uid(), n: T.n + 1, bids: [], by: null, undone: null }, patch)); // every new round gets a fresh id
   function note(sub, d) {
     if (sub === 'hi') { if (seat) { sendT(); sendMe(); } return; }
     if (sub === 'table') {
@@ -142,7 +142,8 @@ const Table = (() => {
     show(rid, dice) { sendMe({ rid, rolled: true, dice }); },
     dudo() { if (T.phase === 'roll') put({ phase: 'open', by: me.id }); },
     lose(i) { if (T.phase === 'open' || T.phase === 'pick') round({ ev: [...T.ev, [i]] }); },
-    undo() { if (T.ev.length) round({ phase: 'pick', ev: T.ev.slice(0, -1) }); },
+    undo() { if (T.ev.length) round({ phase: 'pick', ev: T.ev.slice(0, -1), undone: [T.ev[T.ev.length - 1], ...(T.undone || [])] }); },
+    redo() { if (T.phase === 'pick' && T.undone) round({ ev: [...T.ev, ...T.undone] }); },
     remove(id) {
       const i = T.players.findIndex(p => p.id === id), g = Rules.gameState(T.players, T.ev.flat()), patch = id === me.id ? {} : { kicked: [...T.kicked, id] };
       if (T.phase !== 'lobby' && i >= 0 && g.left[i] > 0 && g.winner == null) return round(Object.assign(patch, { ev: [...T.ev, Array(g.left[i]).fill(i)] }));

@@ -34,6 +34,15 @@ nav [aria-current]{color:var(--bone);font-weight:600}
 #say .code{font-size:68px;line-height:1;margin:0 0 4px;padding-left:.06em}
 #sheet.high{align-items:flex-start}#sheet.high .pane{border-radius:0 0 24px 24px;padding:calc(var(--st) + 14px) 20px 20px;animation-name:down}
 @keyframes down{from{transform:translateY(-30%);opacity:0}}
+.back{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 8px;margin:0 0 6px -6px;font-size:16px;font-weight:600;justify-self:start;text-shadow:0 1px 5px #000}.back svg{width:24px;height:24px}
+.place{font:700 20px/1 var(--serif);font-variant-numeric:lining-nums;color:var(--bone)}
+.btn.call{margin-top:6px;font:700 20px/1.2 var(--serif)}
+.hand{background:var(--lac);border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);padding:8px 14px}.hand p{display:flex;justify-content:space-between;align-items:center;min-height:32px;font:700 18px var(--serif)}
+#call{position:fixed;inset:0;z-index:15;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:calc(var(--st) + 40px) 22px calc(var(--sb) + 28px);background:radial-gradient(90% 60% at 50% 42%,#b3331f,#5c1408 60%,#2a0803);animation:callin .22s cubic-bezier(.2,.9,.3,1)}
+#call>div{margin:auto}#call .btn{width:100%;max-width:420px;min-height:62px;font-size:20px}
+.who-called{font:700 27px/1.2 var(--serif)}.shout{font:800 clamp(64px,22vw,104px)/1.05 var(--serif);text-shadow:0 5px 20px #0009;animation:shout .5s cubic-bezier(.2,1.7,.4,1)}
+.on-bid{font-size:18px;margin:14px 0 18px}#call .bidbig{font:700 52px/1 var(--serif)}#call .bidbig em{color:#fff}
+@keyframes callin{from{opacity:0;transform:scale(1.06)}}@keyframes shout{from{transform:scale(1.7) rotate(-5deg)}}
 .totals{display:flex;gap:4px;background:var(--lac);border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);padding:6px 6px 2px}
 .totals div{flex:1;text-align:center;min-width:0}.totals b{font:700 25px/1 var(--serif);font-variant-numeric:lining-nums;display:block}
 .totals img{width:56px;height:56px;margin:-10px -8px -12px;display:inline-block}

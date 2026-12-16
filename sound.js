@@ -66,6 +66,7 @@ const Sound = (() => {
     init, set(v) { on = v; },
     // dice colliding in the cup: force 0..1, n dice
     rattle: safe((force, n) => {
+      thud(0, 210, 120, .06, .18 + force * .4); // low enough to feel in the hand
       const hits = 1 + Math.round(rnd(.4, 1) * Math.min(n, 5) * (.4 + force * .5));
       for (let i = 0; i < hits; i++) play(clicks[Math.random() * 12 | 0], rnd(0, .075), (.4 + force * .75) * rnd(.5, 1), rnd(.8, 1.25), 2600 + force * 3800, rnd(-.6, .6));
     }),
@@ -75,6 +76,7 @@ const Sound = (() => {
     }),
     peek: safe(() => { swish(0, .2, 350, 1100, .3); play(clicks[3], .05, .14, .7, 1500); }),
     cover: safe(() => { swish(0, .1, 900, 300, .1); thud(.07, 130, 60, .14, .35); }),
+    call: safe(() => { for (const [t, p] of [[0, 1], [.13, 1], [.3, .7]]) { knock(t, p, .9); thud(t, 130, 48, .35, .8); } [220, 329.6, 440].forEach((f, i) => note(f, .32 + i * .03, .45)); }),
     reveal: safe(n => { swish(0, .3, 300, 2200, .28); thud(.02, 95, 48, .5, .6); for (let i = 0; i < n; i++) play(clicks[i], .16 + i * .07, .6, .9 + i * .07, 6000, -.4 + i * .2); }),
     tap: safe(() => knock(0, 1.5, .4)),
     lose: safe(() => { knock(0, 1.1, .5); knock(.13, .75, .6); }),
