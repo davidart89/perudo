@@ -1,6 +1,6 @@
 // Keeps the whole app on the phone so it works with no signal.
 // Bump VERSION with every release.
-const VERSION = 'perudo-2';
+const VERSION = 'perudo-3';
 const dice = []; for (let f = 1; f <= 6; f++) for (let i = 0; i < 4; i++) dice.push(`art/d${f}${i}.webp`);
 const FILES = ['./', 'style.css', 'rules.js', 'sound.js', 'base.js', 'table.js', 'app.js', 'manifest.webmanifest', 'fonts/alegreya.woff2', 'art/cup.webp', 'art/table.webp', 'art/qr.svg', 'art/icon-180.png', 'art/icon-192.png', 'art/icon-512.png', ...dice];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));

@@ -45,7 +45,7 @@ const Net = (() => {
   return {
     async open(code, note, state) {
       this.close(); const mine = run; onNote = note; onState = state;
-      const raw = await crypto.subtle.importKey('raw', enc.encode('perudo table ' + code), 'PBKDF2', false, ['deriveBits']);
+      const raw = await crypto.subtle.importKey('raw', enc.encode('perudo table 3 ' + code), 'PBKDF2', false, ['deriveBits']);
       const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode('rosewood'), iterations: 60000, hash: 'SHA-256' }, raw, 384));
       const k = await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']);
       if (mine !== run) return; key = k; topic = 'prd/' + [...bits.slice(32, 44)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -67,22 +67,29 @@ const Table = (() => {
   let me = store.get('me', null); if (!me) { me = { id: uid(), name: '' }; store.set('me', me); }
   // seat: the table this phone is sitting at. T: shared table. P: each player's own note.
   let seat = store.get('seat', null), T = seat ? store.get('table', null) : null, P = {}, mine = null, changed = () => {}, lastFix = 0, resolve = null;
-  if (!T) seat = null;
+  if (!T || T.ver !== 3) { seat = null; T = null; }
   const LIFE = 6 * 3600e3, fresh = t => t && !t.closed && Date.now() - t.ts < LIFE;
-  const newer = (a, b) => !b || a.v > b.v || (a.v === b.v && a.w > b.w);
+  // Which copy of the table wins? Later round first, then a Perudo call beats a raise made at the same moment.
+  const called = t => t.phase === 'open' ? 1 : 0;
+  const newer = (a, b) => {
+    if (!b) return true;
+    if (a.room === b.room) { if (a.n !== b.n) return a.n > b.n; if (a.rid === b.rid && called(a) !== called(b)) return called(a) > called(b); }
+    return a.v > b.v || (a.v === b.v && a.w > b.w);
+  };
   const sendT = () => T && Net.send('table', T, true);
   function sendMe(extra) {
     if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
     P[me.id] = mine; Net.send('p/' + me.id, mine, true);
   }
   function put(patch) { // change the shared table and tell everyone
-    const old = T; T = Object.assign({}, T, patch, { v: Math.max((T ? T.v : 0) + 1, Date.now()), w: me.id, ts: Date.now() });
+    const old = T; T = Object.assign({}, T, patch, { v: T && !patch.room ? T.v + 1 : Math.max((T ? T.v : 0) + 1, Date.now()), w: me.id, ts: Date.now() });
     store.set('table', T); sendT(); changed(old);
   }
+  const round = patch => put(Object.assign({ phase: 'roll', rid: uid(), n: T.n + 1, bids: [], by: null }, patch)); // every new round gets a fresh id
   function note(sub, d) {
     if (sub === 'hi') { if (seat) { sendT(); sendMe(); } return; }
     if (sub === 'table') {
-      if (!d || typeof d.v !== 'number' || !Array.isArray(d.players) || !Array.isArray(d.ev)) return;
+      if (!d || typeof d.v !== 'number' || !Array.isArray(d.players) || !Array.isArray(d.ev) || !Array.isArray(d.bids)) return;
       if (resolve) { if (newer(d, T)) T = d; if (fresh(T)) resolve(T); return; }
       if (!seat) return;
       if (!newer(d, T)) { if (newer(T, d) && Date.now() - lastFix > 3000) { lastFix = Date.now(); sendT(); } return; }
@@ -114,29 +121,31 @@ const Table = (() => {
     away: id => id !== me.id && (!P[id] || P[id].left || Date.now() - P[id].ts > 50000),
     onChange(f) { changed = f; },
     resume() { if (seat) Net.open(seat.code, note, state); },
-    async create(name) {
+    async create(name, rules) {
       setName(name);
       for (let i = 0; i < 6; i++) {
         const code = String(100 + rand(900)), got = await look(code, 9000); if (got === 'offline') { Net.close(); return 'Can’t connect. Check your signal and try again.'; } if (got) continue;
-        const room = uid(); sit(code, room); put({ room, phase: 'lobby', rid: uid(), players: [], ev: [], kicked: [], closed: false }); Net.close(); await Net.open(code, note, state); sendMe(); changed(null); return '';
+        const room = uid(); sit(code, room); put({ ver: 3, n: 0, room, phase: 'lobby', rid: uid(), players: [], ev: [], bids: [], by: null, first: 0, game: null, kicked: [], closed: false, tap: rules.tap, strict: rules.strict }); Net.close(); await Net.open(code, note, state); sendMe(); changed(null); return '';
       }
       return 'Couldn’t find a free code. Try again.';
     },
     async join(name, code) {
       setName(name); const got = await look(code, 10000);
-      if (got === 'offline' || !got) { Net.close(); T = null; return got ? 'Can’t connect. Check your signal and try again.' : 'No table with that code. Check the number and try again.'; }
+      if (got === 'offline' || !got) { Net.close(); T = null; return got ? 'Can’t connect. Check your signal and try again.' : 'No table with that code. Check the number, and make sure everyone has closed and reopened the app to get the latest version.'; }
       if (got.kicked.includes(me.id)) { Net.close(); T = null; return 'You were removed from that table.'; }
       const keepP = P; sit(code, got.room); store.set('table', T); P = keepP; await Net.open(code, note, state); sendMe(); changed(null); return '';
     },
-    deal() { put({ phase: 'roll', game: Date.now(), rid: uid(), players: here().slice(0, 8).map(p => ({ id: p.id, name: p.name })), ev: [], by: null }); },
+    deal() { const ps = here().slice(0, 8).map(p => ({ id: p.id, name: p.name })); round({ game: Date.now(), players: ps, ev: [], first: rand(ps.length) }); },
+    set(patch) { put(patch); },
+    bid(i, q, f) { if (T.phase === 'roll') put({ bids: [...T.bids, { i, q, f }] }); },
     rolled(rid) { sendMe({ rid, rolled: true, dice: null }); },
     show(rid, dice) { sendMe({ rid, rolled: true, dice }); },
     dudo() { if (T.phase === 'roll') put({ phase: 'open', by: me.id }); },
-    lose(i) { if (T.phase === 'open' || T.phase === 'pick') put({ phase: 'roll', rid: uid(), ev: [...T.ev, [i]], by: null }); },
-    undo() { if (T.ev.length) put({ phase: 'pick', rid: uid(), ev: T.ev.slice(0, -1), by: null }); },
+    lose(i) { if (T.phase === 'open' || T.phase === 'pick') round({ ev: [...T.ev, [i]] }); },
+    undo() { if (T.ev.length) round({ phase: 'pick', ev: T.ev.slice(0, -1) }); },
     remove(id) {
       const i = T.players.findIndex(p => p.id === id), g = Rules.gameState(T.players, T.ev.flat()), patch = id === me.id ? {} : { kicked: [...T.kicked, id] };
-      if (T.phase !== 'lobby' && i >= 0 && g.left[i] > 0 && g.winner == null) Object.assign(patch, { phase: 'roll', rid: uid(), by: null, ev: [...T.ev, Array(g.left[i]).fill(i)] });
+      if (T.phase !== 'lobby' && i >= 0 && g.left[i] > 0 && g.winner == null) return round(Object.assign(patch, { ev: [...T.ev, Array(g.left[i]).fill(i)] }));
       if (Object.keys(patch).length) put(patch);
     },
     async leave() {

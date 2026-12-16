@@ -38,6 +38,14 @@ nav [aria-current]{color:var(--bone);font-weight:600}
 .totals div{flex:1;text-align:center;min-width:0}.totals b{font:700 25px/1 var(--serif);font-variant-numeric:lining-nums;display:block}
 .totals img{width:56px;height:56px;margin:-10px -8px -12px;display:inline-block}
 .ask{text-align:center;font-size:15px;color:var(--dim)}
+.totals div{border-radius:10px;padding-top:3px}.totals .on{background:linear-gradient(#fbf3e2,#e2d0ae);color:var(--ink)}
+.ask.big{font:700 22px/1.2 var(--serif);color:var(--bone);text-shadow:0 1px 6px #000}
+.bidbig{font-size:38px;line-height:1;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:lining-nums}.bidbig em{font:400 22px/1 var(--serif);margin:0 2px 0 8px;color:var(--dim)}.bidbig img{width:92px;height:92px;margin:-20px -18px}
+.picker{display:flex;gap:8px}.picker .step button{width:38px}.dfaces{flex:1;display:flex;gap:2px;min-width:0}
+.dfaces button{flex:1 1 0;min-width:0;height:54px;border-radius:10px;overflow:hidden;position:relative;opacity:.72}.dfaces img{width:78px;height:78px;position:absolute;left:50%;top:50%;margin:-39px 0 0 -39px}
+.dfaces [aria-pressed=true]{opacity:1;box-shadow:inset 0 0 0 2px var(--bone);background:#f3e8d230}
+.switch.box{background:var(--lac);border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);padding:9px 14px}
+.bids{margin-top:12px}.bids p{display:flex;justify-content:space-between;margin-top:4px!important}.bids span{color:var(--dim)}
 .who{display:grid;grid-template-columns:1fr 1fr;gap:7px}.who.many{grid-template-columns:repeat(auto-fit,minmax(84px,1fr))}
 .who .btn{min-height:46px;padding:6px;font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .player .n small{display:block;font:400 13px/1.2 -apple-system,system-ui,Roboto,sans-serif;color:var(--dim)}
@@ -67,7 +75,7 @@ nav [aria-current]{color:var(--bone);font-weight:600}
 #controls{padding:6px 20px 8px;position:relative;z-index:2}
 #say{font:600 21px/1.25 var(--serif);text-align:center;min-height:54px;display:grid;place-content:center;text-shadow:0 1px 6px #000c;text-wrap:balance;margin-bottom:8px}
 #say small{font:400 14px/1.35 -apple-system,system-ui,Roboto,sans-serif;color:var(--dim)}
-#buttons{display:grid;gap:8px;min-height:116px;align-content:end}
+#buttons{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-height:116px;align-content:end}
 .row{display:flex;gap:8px;align-items:center}.row>.btn{flex:1}
 .btn{min-height:54px;padding:8px 16px;border-radius:14px;font-weight:600;font-size:17px;background:var(--lac);box-shadow:inset 0 0 0 1px var(--line);text-align:center}
 .btn.main{background:linear-gradient(#fbf3e2,#e2d0ae);color:var(--ink);box-shadow:inset 0 1px 0 #fff,inset 0 -2px 3px #a88a5a88,0 6px 16px #0007}
@@ -140,7 +148,9 @@ nav [aria-current]{color:var(--bone);font-weight:600}
 .steps svg.in{width:20px;height:20px;vertical-align:-4px}
 .link{display:block;width:100%;min-height:48px;color:var(--dim);text-decoration:underline;text-underline-offset:3px}
 #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20}
-@media(max-width:360px){h1{font-size:24px}header{padding-left:14px;padding-right:4px}.icon{width:40px}#buttons .step button{width:36px}#buttons .row .btn{padding:8px 10px;font-size:16px}#controls{padding-left:14px;padding-right:14px}}
+h1{white-space:nowrap}
+@media(max-width:400px){h1{font-size:25px}header{gap:0}}
+@media(max-width:360px){h1{font-size:21px}#pill{padding:0 10px;font-size:13px}.picker .step button{width:30px!important}.row>.btn{padding:8px 6px;font-size:15px}header{padding-left:14px;padding-right:4px}.icon{width:40px}#buttons .step button{width:36px}#buttons .row .btn{padding:8px 10px;font-size:16px}#controls{padding-left:14px;padding-right:14px}}
 @media(max-height:640px){#say{min-height:44px;font-size:19px;margin-bottom:4px}#buttons{min-height:104px;gap:6px}.btn{min-height:48px}.step button{height:48px}}
 @media(orientation:landscape) and (max-height:500px){#app{max-width:860px}#cup{flex-direction:row}#controls{width:44%;align-self:center}#stage{height:100%}nav button{flex-direction:row;min-height:40px;gap:8px}}
 @media(prefers-reduced-motion:reduce){*,*::before{animation-duration:.01s!important;animation-iteration-count:1!important}}
