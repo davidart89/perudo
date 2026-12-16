@@ -273,7 +273,7 @@ function syncCup() { // make this phone's cup match the shared table
 function onTable(old) {
   drawPill(); const t = Table.t;
   if (!Table.on) {
-    drawCall(); cup = store.get('cup', { phase: 'ready', n: 5, dice: [] }); shaking = false; line = ''; sel = null; game = store.get('game', null); go(tab);
+    drawCall(); cup = store.get('cup', { phase: 'ready', n: 5, dice: [] }); shaking = false; line = ''; sel = null; game = store.get('game', null); $('#sheet').hidden = true; go(Table.lost ? 'cup' : tab);
     if (Table.lost) $('#say').textContent = Table.lost; return;
   }
   syncCup(); drawCall(); let hop = null;
@@ -312,7 +312,7 @@ function drawTableCup() {
     if (t.phase === 'open' && h.full) lastHand = { n: t.n, pal: g.palifico, text: $('#say small') && v ? `${name(lastBid().i)} bid ${Rules.say(lastBid().q, lastBid().f)}. There ${v.n === 1 ? 'was' : 'were'} ${v.n || 'none'}.` : '', rows: P.map(p => [p.name, all[p.id]]).filter(x => x[1]) };
     b = (t.phase === 'pick' && t.undone ? backTo('redo', 'Never mind, go back') : '') + (t.phase === 'open' ? `<div class="totals">${[1, 2, 3, 4, 5, 6].map(f => `<div class="${l && l.f === f ? 'on' : ''}" aria-label="${c[f] + (f > 1 && !g.palifico ? c[1] : 0)} ${Rules.NAMES[f]}"><b>${c[f] + (f > 1 && !g.palifico ? c[1] : 0)}</b><img src="art/d${f}3.webp" alt=""></div>`).join('')}</div>` + (v ? `<p class="ask big">${v.loser === i ? 'You lose a die' : name(v.loser) + ' loses a die'}</p>` : grid ? '<p class="ask">Tap whoever lost a die</p>' : '') : '') +
       (!grid ? openButtons(g, i, h, v) : `<div class="who ${P.length > 4 || P.length === 3 ? 'many' : ''}">${P.map((p, k) => g.left[k] ? `<button class="btn" data-a="lose" data-i="${k}" data-rid="${t.rid}">${esc(p.name)}</button>` : '').join('')}</div>`) + (t.phase === 'pick' && t.ev.length ? big('undo', 'Undo another') : '');
-  } else if (i < 0) { say = (bidLine(g) || 'Game in progress') + '<small>You’re in the next one. Follow along on Score.</small>' + off; }
+  } else if (i < 0) { const late = t.phase === 'roll' && !t.ev.length && !t.bids.length && P.length < 8; say = (bidLine(g) || (late ? 'They’ve just started' : 'Game in progress')) + `<small>${late ? 'You can still get in.' : 'You’re in the next one. Follow along on Score.'}</small>` + off; if (late) b = big('dealin', 'Deal me in', 'main'); }
   else if (!g.left[i]) { say = (bidLine(g) || 'You’re out.') + `<small>${lastBid() ? `${name(lastBid().i)}’s bid. ${name(turn(g))} is next.` : esc(quip) || 'You’re now in charge of drinks and loud opinions.'}</small>` + off; }
   else if (shaking) say = pick(['Shake it!', 'Give it some!', 'Wake them up!']);
   else {
@@ -321,7 +321,7 @@ function drawTableCup() {
     else {
       const w = waiting(), l = t.tap ? lastBid() : null, mine = t.tap && !w.length && turn(g) === i; say = l ? bidLine(g) + (off || `<small>${l.i === i ? 'Your bid' : name(l.i) + '’s bid'}. ${mine ? '<b>Your turn.</b>' : name(turn(g)) + ' is next.'}</small>`) : mine ? `You open the bidding${off || `<small>${g.palifico ? 'Palifico: you set the face and ones aren’t wild.' : g.total + ' dice in play.'}</small>`}` : (g.palifico ? 'Palifico' : g.total + ' dice in play') + (off || (start ? `<small>${start}</small>` : ''));
       const peekB = `<button class="btn ${mine ? '' : 'main'}" id="peek">Hold to peek</button>`, noCall = !mayCall(g, i);
-      b = (mine ? bidPicker(g, peekB) : peekB) + (mine && !l ? '' : `<button class="btn ${noCall ? '' : 'hot'} call" data-a="dudo" ${noCall ? 'disabled' : ''}>${w.length ? (w.length < 3 ? 'Waiting for ' + esc(list(w.map(p => p.name))) : `Waiting for ${w.length} to roll`) : t.tap && !l ? 'Waiting for ' + name(turn(g)) + ' to open' : t.tap && l.i === i ? 'Waiting for the others' : noCall ? 'Waiting for ' + name(turn(g)) : 'Perudo! Lift all the cups'}</button>`);
+      b = (mine ? bidPicker(g, peekB) : peekB) + (mine && !l ? '' : `<button class="btn ${noCall ? '' : 'hot'} call" data-a="dudo" ${noCall ? 'disabled' : ''}>${w.length ? (w.length < 3 ? 'Waiting for ' + esc(list(w.map(p => p.name + (Table.away(p.id) ? ' (away)' : '')))) : `Waiting for ${w.length} to roll`) : t.tap && !l ? 'Waiting for ' + name(turn(g)) + ' to open' : t.tap && l.i === i ? 'Waiting for the others' : noCall ? 'Waiting for ' + name(turn(g)) : 'Perudo! Lift all the cups'}</button>`);
     }
   }
   // only touch the page when something changed, so a tap is never lost to a redraw
@@ -371,6 +371,7 @@ function tableAction(a, b) {
     if (Date.now() - peekEnd < 450) return;
     return Table.dudo();
   }
+  if (a === 'dealin') { Sound.good(); return Table.dealIn(); }
   if (a === 'lose') { if (b.dataset.rid === t.rid) Table.lose(+b.dataset.i); return; }
   if (a === 'bid') {
     const g = tableGame(), i = seatNo(); if (b.dataset.rid !== t.rid || +b.dataset.n !== t.bids.length || t.phase !== 'roll' || turn(g) !== i || waiting().length || !choice || !Rules.canBid(lastBid(), choice, bidRules(g)).ok) return;
@@ -396,13 +397,15 @@ function tableAction(a, b) {
 }
 $('#pill').onclick = () => {
   Sound.init(); Sound.tap(); const s = $('#sheet'), top = h => `<div class="top"><h2>${h}</h2><button class="icon" data-a="close" aria-label="Close">${svg('x')}</button></div>`;
-  s.innerHTML = Table.on ? `<div class="pane center" role="dialog" aria-modal="true" aria-label="Table ${Table.code}">${top('Your table')}<div class="code">${Table.code}</div><p class="dim">Friends open Poesdo, tap <b>Play together</b> and type this code.</p></div>`
+  s.innerHTML = Table.on ? `<div class="pane center" role="dialog" aria-modal="true" aria-label="Table ${Table.code}">${top('Your table')}<div class="code">${Table.code}</div><p class="dim">Friends open Poesdo, tap <b>Play together</b> and type this code.</p><p class="dim" style="margin:10px 0 16px">Here now: ${esc(list((Table.here().length ? Table.here() : [Table.me]).map(p => p.name)))}</p><div class="stack">${navigator.share ? '<button class="btn main" data-a="sendcode">Send the code</button>' : ''}<button class="btn" data-a="leavetable">Leave this table</button></div></div>`
     : `<div class="pane" role="dialog" aria-modal="true" aria-label="Play together">${top('Play together')}<p class="dim">Everyone’s phone joins one table, in the same room or miles apart. The app counts the dice and keeps score.</p>
     <label class="field">Your name<input id="myname" maxlength="16" value="${esc(Table.me.name)}" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
     <div class="field">Got a code?<div class="row"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="000" autocomplete="off" aria-label="3-digit table code"><button class="btn main" data-a="join">Join</button></div></div>
     <p id="joinerr" role="alert"></p><button class="btn" style="width:100%" data-a="create">Start a new table</button></div>`;
   s.classList.toggle('high', !Table.on); s.hidden = false;
 };
+// Closing the sheet part-way through joining calls it off.
+new MutationObserver(() => { if ($('#sheet').hidden && busy) Table.cancel(); }).observe($('#sheet'), { attributes: true, attributeFilter: ['hidden'] });
 $('#sheet').addEventListener('input', e => { typed = true; if (e.target.id === 'code') e.target.value = e.target.value.replace(/\D/g, ''); });
 $('#sheet').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); e.target.id === 'code' ? seatMe('join') : e.target.blur(); } });
 let busy = false;
@@ -410,11 +413,14 @@ async function seatMe(how) {
   if (busy) return; const name = $('#myname').value.trim(), code = $('#code').value, err = $('#joinerr');
   if (!name) { err.textContent = 'Add your name first.'; return $('#myname').focus(); }
   if (how === 'join' && code.length !== 3) { err.textContent = 'The code is 3 digits.'; return $('#code').focus(); }
-  Sound.init(); busy = true; document.querySelectorAll('#sheet .btn').forEach(b => b.disabled = true); err.textContent = how === 'join' ? 'Finding the table…' : 'Setting the table…';
+  // Typing leaves iPhone's shake-to-undo armed. Clear it with a quick reload now, before connecting, not after.
+  if (typed) { let ok = false; try { sessionStorage.setItem('seat', JSON.stringify({ how, name, code })); sessionStorage.setItem('browser', '1'); ok = true; } catch (e) {} if (ok) return location.reload(); }
+  Sound.init(); busy = true; document.querySelectorAll('#sheet .btn').forEach(b => b.disabled = true); err.textContent = how === 'join' ? `Finding table ${code}…` : 'Setting the table…';
+  const slow = setTimeout(() => { if (busy) err.textContent = 'Still looking. Slow connection…'; }, 6000);
   let bad; try { bad = how === 'join' ? await Table.join(name, code) : await Table.create(name, { tap: store.get('tap', false), anyone: store.get('anyone', true), strict: false }); } catch (e) { bad = 'That didn’t work. Try again.'; }
-  busy = false; document.querySelectorAll('#sheet .btn').forEach(b => b.disabled = false);
+  clearTimeout(slow); busy = false; if (bad === 'cancel') return; document.querySelectorAll('#sheet .btn').forEach(b => b.disabled = false);
   if (bad) { Sound.bad(); err.textContent = bad; return; }
-  Sound.good(); await new Promise(r => setTimeout(r, 500)); $('#sheet').hidden = true; go('cup');
+  Sound.good(); $('#sheet').hidden = true; go('cup');
 }
 
 /* ---------- rules ---------- */
@@ -469,6 +475,8 @@ $('#share').onclick = () => {
 };
 $('#sheet').onclick = e => {
   const s = $('#sheet'), b = e.target.closest('button'); if (b && ['create', 'join'].includes(b.dataset.a)) return seatMe(b.dataset.a); if (e.target === s) s.hidden = true; if (!b) return; const a = b.dataset.a;
+  if (a === 'sendcode') navigator.share({ text: `Poesdo table ${Table.code}. Open Poesdo, tap Play together and type ${Table.code}. Don’t have it yet? ${URL_}` }).catch(() => {});
+  if (a === 'leavetable') { if (!b.dataset.sure) { b.dataset.sure = 1; b.classList.add('hot'); b.textContent = 'Tap again to leave'; return; } b.disabled = true; b.textContent = 'Leaving…'; quip = ''; Table.leave(); }
   if (a === 'close') s.hidden = true; if (a === 'copy') copy(b); if (a === 'how') { s.hidden = true; showInstall(); }
   if (a === 'send') navigator.share({ title: 'Poesdo', text: 'Perudo night. Your phone is the cup:', url: URL_ }).catch(() => {});
 };
@@ -499,7 +507,22 @@ async function wake() { try { if (navigator.wakeLock && !document.hidden && (!lo
 document.addEventListener('visibilitychange', () => { if (document.hidden) peek(false); else if (armed) wake(); });
 addEventListener('blur', () => peek(false));
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// New versions load by themselves: check whenever the app is opened, then refresh at a quiet moment.
+if ('serviceWorker' in navigator) {
+  const sw = navigator.serviceWorker, had = !!sw.controller; let reg = null, due = false;
+  sw.register('sw.js').then(r => { reg = r; r.update().catch(() => {}); }).catch(() => {});
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && reg) reg.update().catch(() => {}); });
+  sw.addEventListener('controllerchange', () => { due = had; });
+  setInterval(() => {
+    const playing = Table.on ? Table.t.phase !== 'lobby' && tableGame().winner == null : cup.phase !== 'ready';
+    if (!due || playing || typed || busy || shaking || peeking || !$('#sheet').hidden || !$('#call').hidden) return;
+    due = false; try { sessionStorage.setItem('tab', tab); if ($('#install').hidden) sessionStorage.setItem('browser', '1'); } catch (e) {} location.reload();
+  }, 1500);
+}
 let first = 'cup', skip = false; try { first = sessionStorage.getItem('tab') || 'cup'; skip = !!sessionStorage.getItem('browser'); sessionStorage.removeItem('tab'); } catch (e) {}
 drawSound(); drawPill(); Table.onChange(onTable); Table.resume(); if (Table.on) syncCup(); go(first); if (!installed && !skip) showInstall();
+try { // carry on joining after the quick reload
+  const p = JSON.parse(sessionStorage.getItem('seat') || 'null'); sessionStorage.removeItem('seat');
+  if (p && !Table.on) { $('#pill').onclick(); $('#myname').value = p.name; $('#code').value = p.code; seatMe(p.how); }
+} catch (e) {}
 for (let f = 1; f <= 6; f++) for (let i = 0; i < 4; i++) new Image().src = `art/d${f}${i}.webp`;

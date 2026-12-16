@@ -11,6 +11,6 @@ Play: https://davidart89.github.io/perudo/ (open it on a phone and follow the st
 - **Bid in the app** is a per-table switch for playing remotely. Players bid in turn, anyone but the bidder can call Perudo (or only the next player, with a second switch), and the app works out who loses. The cups stay up for 5 seconds, then only the player who lost can start the next round (the next player if they’re out, anyone after 30 seconds).
 - Unlinked games stay on the phone that keeps score. Finished games are saved under `perudo.games` in local storage, ready for lifetime wins.
 - `node test.js` checks the bidding and scoring rules.
-- To release a change, bump `VERSION` in `sw.js` and push. Phones pick it up the second time the app is opened.
+- To release a change, bump `VERSION` in `sw.js` and push. Open apps check for it and refresh themselves at a quiet moment, never mid-game.
 
 Wood and leather textures: Poly Haven (CC0). Title font: Alegreya (SIL Open Font License).

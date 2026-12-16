@@ -33,27 +33,32 @@ const Net = (() => {
         const k = h >> 4;
         if (k === 2) { if (p[1] !== 0) return L.retry(); L.up = true; L.wait = 1000; L.send(packet(0x82, [0, 1, ...str(topic + '/#'), 0])); }
         else if (k === 9) onState(true);
-        else if (k === 3) { const tl = p[0] << 8 | p[1], at = 2 + tl + ((h >> 1 & 3) ? 2 : 0), name = dec.decode(p.subarray(2, 2 + tl)); if (p.length > at) read(name.slice(topic.length + 1), p.slice(at), mine); }
+        else if (k === 3) { const tl = p[0] << 8 | p[1], at = 2 + tl + ((h >> 1 & 3) ? 2 : 0), name = dec.decode(p.subarray(2, 2 + tl)); if (p.length > at) read(name.slice(topic.length + 1), p.slice(at), mine, h & 1); }
       };
     };
     return L;
   }
-  async function read(sub, data, mine) {
-    try { const t = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(0, 12) }, key, data.slice(12)); if (mine === run) onNote(sub, JSON.parse(dec.decode(t))); } catch (e) {}
+  async function read(sub, data, mine, kept) {
+    try { const t = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(0, 12) }, key, data.slice(12)); if (mine === run) onNote(sub, JSON.parse(dec.decode(t)), kept); } catch (e) {}
   }
-  setInterval(() => links.forEach(L => { if (!L.ws) return; if (Date.now() - L.heard > 45000) L.retry(); else if (L.up) L.send(packet(0xC0, [])); }), 15000);
+  setInterval(() => links.forEach(L => { if (!L.ws) return; if (Date.now() - L.heard > 13000) L.retry(); else if (L.up) L.send(packet(0xC0, [])); }), 5000); // a dead line shows up within seconds
   return {
     async open(code, note, state) {
       this.close(); const mine = run; onNote = note; onState = state;
-      const raw = await crypto.subtle.importKey('raw', enc.encode('perudo table 3 ' + code), 'PBKDF2', false, ['deriveBits']);
+      const raw = await crypto.subtle.importKey('raw', enc.encode('perudo table 4 ' + code), 'PBKDF2', false, ['deriveBits']);
       const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode('rosewood'), iterations: 60000, hash: 'SHA-256' }, raw, 384));
       const k = await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']);
       if (mine !== run) return; key = k; topic = 'prd/' + [...bits.slice(32, 44)].map(x => x.toString(16).padStart(2, '0')).join('');
       links = RELAYS.map(u => link(u, mine)); links.forEach(L => L.open());
     },
     close() { run++; links.forEach(L => L.close()); links = []; },
-    wake() { links.forEach(L => { if (!L.up || Date.now() - L.heard > 5000) { L.wait = 1000; L.open(); } }); },
-    up: () => links.some(L => L.up),
+    wake() { // back from the lock screen: reopen dead lines, and double-check live ones
+      links.forEach(L => {
+        if (!L.up || Date.now() - L.heard > 13000) { L.wait = 1000; return L.open(); }
+        const at = Date.now(), w = L.ws; L.send(packet(0xC0, [])); setTimeout(() => { if (L.ws === w && L.heard < at) { L.wait = 1000; L.open(); } }, 2500);
+      });
+    },
+    up: () => links.some(L => L.up), allUp: () => links.length > 0 && links.every(L => L.up),
     async send(sub, obj, keep) {
       const iv = crypto.getRandomValues(new Uint8Array(12)), k = key, t = topic, ls = links; if (!k) return;
       const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, enc.encode(JSON.stringify(obj))));
@@ -67,8 +72,9 @@ const Table = (() => {
   let me = store.get('me', null); if (!me) { me = { id: uid(), name: '' }; store.set('me', me); }
   // seat: the table this phone is sitting at. T: shared table. P: each player's own note.
   let seat = store.get('seat', null), T = seat ? store.get('table', null) : null, P = {}, mine = null, changed = () => {}, lastFix = 0, resolve = null;
-  if (!T || T.ver !== 3) { seat = null; T = null; }
-  const LIFE = 6 * 3600e3, fresh = t => t && !t.closed && Date.now() - t.ts < LIFE;
+  const LIFE = 6 * 3600e3;
+  if (!T || T.ver !== 4 || Date.now() - T.ts > LIFE) { seat = null; T = null; store.set('seat', null); store.set('table', null); } // last night's table is over
+  const fresh = t => t && !t.closed && Date.now() - t.ts < LIFE;
   // Which copy of the table wins? Later round first, then a Perudo call beats a raise made at the same moment.
   const called = t => t.phase === 'open' ? 1 : 0;
   const newer = (a, b) => {
@@ -86,57 +92,67 @@ const Table = (() => {
     store.set('table', T); sendT(); changed(old);
   }
   const round = patch => put(Object.assign({ phase: 'roll', rid: uid(), n: T.n + 1, bids: [], by: null, undone: null }, patch)); // every new round gets a fresh id
-  function note(sub, d) {
+  const tag = p => p.id + ':' + p.joined; // removing someone only removes that visit, so they can come back
+  function note(sub, d, kept) {
     if (sub === 'hi') { if (seat) { sendT(); sendMe(); } return; }
     if (sub === 'table') {
       if (!d || typeof d.v !== 'number' || !Array.isArray(d.players) || !Array.isArray(d.ev) || !Array.isArray(d.bids)) return;
-      if (resolve) { if (newer(d, T)) T = d; if (fresh(T)) resolve(T); return; }
-      if (!seat) return;
+      if (!seat) { if (resolve) { if (newer(d, T)) T = d; if (fresh(T)) resolve(T); } return; }
       if (!newer(d, T)) { if (newer(T, d) && Date.now() - lastFix > 3000) { lastFix = Date.now(); sendT(); } return; }
       if (d.room !== seat.room) return drop('That table has closed.');
       const old = T; T = d; store.set('table', T);
-      if (T.kicked.includes(me.id)) return drop('You were removed from the table.');
-      changed(old);
+      if (T.kicked.includes(tag({ id: me.id, joined: seat.joined }))) return drop('You were removed from the table.');
+      changed(old); if (seat && T.closed) put({ closed: false }); // someone shut it while this phone was asleep
     } else if (sub.startsWith('p/') && d && d.id === sub.slice(2) && d.id !== me.id && typeof d.name === 'string') {
-      const was = P[d.id]; if (was && was.ts >= d.ts) return; P[d.id] = d; d.name = d.name.slice(0, 16); if (seat) changed(T);
+      const was = P[d.id]; if (was && was.ts >= d.ts) return; P[d.id] = d; d.name = d.name.slice(0, 16); d.seen = kept ? Math.min(Date.now(), d.ts) : Date.now(); // go by our own clock, theirs may be off
+      if (seat) changed(T);
     }
   }
   let lost = '';
   function drop(why) { const old = T; lost = why; seat = null; T = null; P = {}; mine = null; store.set('seat', null); store.set('table', null); Net.close(); changed(old); lost = ''; }
   const state = subscribed => { if (subscribed) { Net.send('hi', {}, false); if (seat) { sendT(); sendMe(); } } if (seat) changed(T); };
-  const look = (code, ms) => new Promise(done => { // is anyone at this table?
-    T = null; P = {}; let t, soon; const ask = setInterval(() => Net.send('hi', {}, false), 1200); // keep asking, in case a relay is slow
-    const end = v => { clearInterval(ask); clearTimeout(t); clearTimeout(soon); resolve = null; done(v); };
-    resolve = end; t = setTimeout(() => end(Net.up() ? null : 'offline'), ms);
-    Net.open(code, note, s => { if (s && !soon) soon = setTimeout(() => end(null), ms === 9000 ? 2600 : 9000); }).catch(() => end('offline'));
+  const look = (code, making) => new Promise(done => { // is anyone at this table?
+    T = null; P = {}; let t, since = 0; const began = Date.now(); const ask = setInterval(() => { // keep asking, in case a relay is slow
+      if (!since && Date.now() - began > (navigator.onLine === false ? 1500 : 11000)) return end('offline');
+      Net.send('hi', {}, false); if (!since) return; const n = Date.now() - since;
+      if (n > (Net.allUp() ? making ? 1800 : 4000 : making ? 3000 : 8000)) end(null);
+    }, 700);
+    const end = v => { clearInterval(ask); clearTimeout(t); resolve = null; done(v); };
+    resolve = end; t = setTimeout(() => end(since ? null : 'offline'), 16000);
+    Net.open(code, note, s => { if (s) { since = since || Date.now(); Net.send('hi', {}, false); } if (seat) state(s); }).catch(() => end('offline'));
   });
   function sit(code, room, host) { const j = Date.now(); seat = { code, room, joined: j }; mine = null; store.set('seat', seat); }
-  const here = () => Object.values(P).filter(p => T && p.room === T.room && !p.left && !T.kicked.includes(p.id) && (p.id === me.id || Date.now() - p.ts < 10 * 60e3)).sort((a, b) => a.joined - b.joined || (a.id < b.id ? -1 : 1));
-  setInterval(() => { if (seat) { sendMe(); sendT(); changed(T); } }, 15000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && seat) { Net.wake(); sendMe(); } });
+  const here = () => Object.values(P).filter(p => T && p.room === T.room && !p.left && !T.kicked.includes(tag(p)) && (p.id === me.id || Date.now() - p.seen < 10 * 60e3)).sort((a, b) => a.joined - b.joined || (a.id < b.id ? -1 : 1));
+  setInterval(() => { if (!seat) return; if (Date.now() - T.ts > LIFE) return drop('That table has finished.'); sendMe(); sendT(); changed(T); }, 10000);
+  const back = () => { if (!document.hidden && seat) { Net.wake(); sendMe(); } };
+  addEventListener('pageshow', back);
+  document.addEventListener('visibilitychange', back);
   addEventListener('online', () => seat && Net.wake());
+  const unique = ps => { const used = {}; return ps.map(p => { let n = p.name, k = 2; while (used[n.toLowerCase()]) n = p.name.slice(0, 13) + ' ' + k++; used[n.toLowerCase()] = 1; return { id: p.id, name: n }; }); }; // two Bens become Ben and Ben 2
   const setName = n => { me.name = n; store.set('me', me); };
   return {
     get on() { return !!seat; }, get t() { return T; }, get code() { return seat && seat.code; }, get me() { return me; }, get up() { return Net.up(); }, get lost() { return lost; },
     here, note: id => { const p = P[id]; return p && T && p.room === T.room ? p : null; },
-    away: id => id !== me.id && (!P[id] || P[id].left || Date.now() - P[id].ts > 50000),
+    away: id => id !== me.id && (!P[id] || P[id].left || Date.now() - P[id].seen > 35000),
     onChange(f) { changed = f; },
     resume() { if (seat) Net.open(seat.code, note, state); },
     async create(name, rules) {
       setName(name);
       for (let i = 0; i < 6; i++) {
-        const code = String(100 + rand(900)), got = await look(code, 9000); if (got === 'offline') { Net.close(); return 'Can’t connect. Check your signal and try again.'; } if (got) continue;
-        const room = uid(); sit(code, room); put({ ver: 3, n: 0, room, phase: 'lobby', rid: uid(), players: [], ev: [], bids: [], by: null, first: 0, game: null, kicked: [], closed: false, tap: rules.tap, anyone: rules.anyone, strict: rules.strict }); Net.close(); await Net.open(code, note, state); sendMe(); changed(null); return '';
+        const code = String(100 + rand(900)), got = await look(code, true); if (got === 'cancel') { Net.close(); T = null; return got; } if (got === 'offline') { Net.close(); return 'Can’t connect. Check your signal and try again.'; } if (got) continue;
+        const room = uid(); sit(code, room); put({ ver: 4, n: 0, room, phase: 'lobby', rid: uid(), players: [], ev: [], bids: [], by: null, first: 0, game: null, kicked: [], closed: false, tap: rules.tap, anyone: rules.anyone, strict: rules.strict }); sendMe(); changed(null); return '';
       }
       return 'Couldn’t find a free code. Try again.';
     },
     async join(name, code) {
-      setName(name); const got = await look(code, 15000);
+      setName(name); const got = await look(code, false);
+      if (got === 'cancel') { Net.close(); T = null; return got; }
       if (got === 'offline' || !got) { Net.close(); T = null; return got ? 'Can’t connect. Check your signal and try again.' : 'No table with that code. Check the number, and make sure everyone has closed and reopened the app to get the latest version.'; }
-      if (got.kicked.includes(me.id)) { Net.close(); T = null; return 'You were removed from that table.'; }
-      const keepP = P; sit(code, got.room); store.set('table', T); P = keepP; await Net.open(code, note, state); sendMe(); changed(null); return '';
+      sit(code, got.room); store.set('table', T); sendMe(); sendT(); changed(null); return '';
     },
-    deal() { const ps = here().slice(0, 8).map(p => ({ id: p.id, name: p.name })); round({ game: Date.now(), players: ps, ev: [], first: rand(ps.length) }); },
+    cancel() { if (resolve) resolve('cancel'); },
+    dealIn() { if (T.phase === 'roll' && !T.ev.length && !T.bids.length && T.players.length < 8 && !T.players.some(p => p.id === me.id)) put({ players: unique([...T.players, { id: me.id, name: me.name }]) }); },
+    deal() { const ps = unique(here().slice(0, 8).map(p => ({ id: p.id, name: p.name }))); round({ game: Date.now(), players: ps, ev: [], first: rand(ps.length) }); },
     set(patch) { put(patch); },
     bid(i, q, f) { if (T.phase === 'roll') put({ bids: [...T.bids, { i, q, f }] }); },
     rolled(rid) { sendMe({ rid, rolled: true, dice: null }); },
@@ -146,7 +162,7 @@ const Table = (() => {
     undo() { if (T.ev.length) round({ phase: 'pick', ev: T.ev.slice(0, -1), undone: [T.ev[T.ev.length - 1], ...(T.undone || [])] }); },
     redo() { if (T.phase === 'pick' && T.undone) round({ ev: [...T.ev, ...T.undone] }); },
     remove(id) {
-      const i = T.players.findIndex(p => p.id === id), g = Rules.gameState(T.players, T.ev.flat()), patch = id === me.id ? {} : { kicked: [...T.kicked, id] };
+      const i = T.players.findIndex(p => p.id === id), g = Rules.gameState(T.players, T.ev.flat()), patch = id === me.id ? {} : { kicked: [...T.kicked, P[id] ? tag(P[id]) : id + ':0'] };
       if (T.phase !== 'lobby' && i >= 0 && g.left[i] > 0 && g.winner == null) return round(Object.assign(patch, { ev: [...T.ev, Array(g.left[i]).fill(i)] }));
       if (Object.keys(patch).length) put(patch);
     },
