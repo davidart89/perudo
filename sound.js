@@ -1,0 +1,92 @@
+// Every sound is made on the phone: bone on leather, wood knocks, a small charango.
+const Sound = (() => {
+  let ctx, out, on = true, clicks = [], strings = {}, noise;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  function buffer(sec, fn) {
+    const n = Math.floor(sec * ctx.sampleRate), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = fn(i / ctx.sampleRate, i);
+    return b;
+  }
+  // One die knocking: a few short ringing tones, plus a muffled thump from the cup wall.
+  function click() {
+    const f = rnd(1500, 2600), body = rnd(210, 340), modes = [1, 1.62, 2.37, 3.1].map((m, i) => [f * m * rnd(.97, 1.03), rnd(.5, 1) / (i + 1), rnd(130, 240) * (1 + i * .5), rnd(0, 6)]);
+    return buffer(.13, t => {
+      let s = 0;
+      for (const [w, a, k, p] of modes) s += a * Math.sin(6.283 * w * t + p) * Math.exp(-k * t);
+      s += (Math.random() * 2 - 1) * Math.exp(-900 * t) * .7;
+      return (s * .42 + Math.sin(6.283 * body * t) * Math.exp(-42 * t) * .5) * Math.min(1, t * 4000);
+    });
+  }
+  // Plucked string (Karplus-Strong)
+  function pluck(freq) {
+    const N = Math.round(ctx.sampleRate / freq), ring = new Float32Array(N); let p = 0, last = 0;
+    for (let i = 0; i < N; i++) { last = .45 * last + .55 * (Math.random() * 2 - 1); ring[i] = last; }
+    return buffer(1.9, t => { const q = (p + 1) % N, v = ring[p]; ring[p] = .4985 * (ring[p] + ring[q]); p = q; return v * Math.min(1, (1.9 - t) * 8); });
+  }
+  function init() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
+      ctx = new AC();
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = .002; comp.release.value = .12;
+      out = ctx.createGain(); out.gain.value = .95; out.connect(comp); comp.connect(ctx.destination);
+      // a little room around everything
+      const room = ctx.createConvolver(), wet = ctx.createGain(); wet.gain.value = .2;
+      room.buffer = buffer(.7, t => (Math.random() * 2 - 1) * Math.exp(-8.5 * t)); out.connect(room); room.connect(wet); wet.connect(comp);
+      clicks = Array.from({ length: 12 }, click);
+      noise = buffer(1, () => Math.random() * 2 - 1);
+    }
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  }
+  const ready = () => on && ctx && ctx.state === 'running';
+  function play(buf, when, gain, rate, cutoff, pan) {
+    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rate || 1; g.gain.value = gain;
+    let tail = s;
+    if (cutoff) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cutoff; tail.connect(f); tail = f; }
+    if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; tail.connect(p); tail = p; }
+    tail.connect(g); g.connect(out); s.start(ctx.currentTime + when);
+  }
+  function thud(when, from, to, len, gain) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + when;
+    o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len * .6);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + len + .02);
+  }
+  function swish(when, len, a, b, gain) {
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime + when;
+    s.buffer = noise; f.type = 'bandpass'; f.Q.value = .9; f.frequency.setValueAtTime(a, t); f.frequency.exponentialRampToValueAtTime(b, t + len);
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(gain, t + len * .4); g.gain.linearRampToValueAtTime(.0001, t + len);
+    s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * .4); s.stop(t + len);
+  }
+  const knock = (when, pitch, gain) => { thud(when, 420 * pitch, 190 * pitch, .11, gain); play(clicks[0], when, gain * .35, .55 * pitch, 1900); };
+  const note = (f, when, gain) => play(strings[f] || (strings[f] = pluck(f)), when, gain, 1, 5200, rnd(-.3, .3));
+  const strum = (fs, when, gain, up) => (up ? [...fs].reverse() : fs).forEach((f, i) => note(f, when + i * .017, gain));
+  const safe = fn => (...a) => { if (ready()) try { fn(...a); } catch (e) {} };
+  return {
+    init, set(v) { on = v; },
+    // dice colliding in the cup: force 0..1, n dice
+    rattle: safe((force, n) => {
+      const hits = 1 + Math.round(rnd(.4, 1) * Math.min(n, 5) * (.4 + force * .5));
+      for (let i = 0; i < hits; i++) play(clicks[Math.random() * 12 | 0], rnd(0, .075), (.4 + force * .75) * rnd(.5, 1), rnd(.8, 1.25), 2600 + force * 3800, rnd(-.6, .6));
+    }),
+    slam: safe(n => {
+      thud(0, 150, 46, .34, .95); swish(0, .09, 1400, 320, 1); knock(0, 1.3, .7);
+      let t = .05; for (let i = 0; i < n + 3; i++) { play(clicks[Math.random() * 12 | 0], t, .8 * Math.pow(.8, i), rnd(.7, 1), 2300, rnd(-.4, .4)); t += rnd(.03, .08); }
+    }),
+    peek: safe(() => { swish(0, .2, 350, 1100, .3); play(clicks[3], .05, .14, .7, 1500); }),
+    cover: safe(() => { swish(0, .1, 900, 300, .1); thud(.07, 130, 60, .14, .35); }),
+    reveal: safe(n => { swish(0, .3, 300, 2200, .28); thud(.02, 95, 48, .5, .6); for (let i = 0; i < n; i++) play(clicks[i], .16 + i * .07, .6, .9 + i * .07, 6000, -.4 + i * .2); }),
+    tap: safe(() => knock(0, 1.5, .4)),
+    lose: safe(() => { knock(0, 1.1, .5); knock(.13, .75, .6); }),
+    gone: safe(() => { knock(0, 1, .5); knock(.16, .76, .55); knock(.34, .52, .6); thud(.34, 90, 36, .7, .5); }),
+    good: safe(() => { note(440, 0, .5); note(659.3, .09, .5); }),
+    bad: safe(() => { knock(0, .8, .5); knock(.12, .8, .5); }),
+    palifico: safe(() => { [220, 261.6, 329.6, 311.1, 329.6].forEach((f, i) => note(f, i * .14, .4)); thud(0, 80, 45, .6, .5); thud(.56, 80, 45, .8, .6); }),
+    win: safe(() => {
+      const Am = [220, 261.6, 329.6, 440, 659.3], G = [196, 246.9, 293.7, 392, 587.3], F = [174.6, 261.6, 349.2, 440, 523.3], E = [164.8, 246.9, 329.6, 415.3, 493.9], A = [220, 277.2, 329.6, 440, 554.4, 659.3, 880];
+      [[Am, 0], [Am, .3, 1], [Am, .45], [G, .75], [G, 1.05, 1], [F, 1.2], [F, 1.5, 1], [E, 1.65], [E, 1.95, 1], [E, 2.1]].forEach(([c, t, up]) => strum(c, t, .27, up));
+      strum(A, 2.55, .36);
+      for (let i = 0; i < 7; i++) thud(i * .375, 100, 50, .2, .4); thud(2.55, 110, 42, .9, .8);
+    })
+  };
+})();

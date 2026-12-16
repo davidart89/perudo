@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Perudo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Shake, peek, bluff. Dice and scores for Perudo night.">
+<meta name="theme-color" content="#1c0c05">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Perudo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<meta property="og:title" content="Perudo">
+<meta property="og:description" content="Your phone is the cup. Open this and add it to your home screen.">
+<meta property="og:image" content="https://davidart89.github.io/perudo/art/icon-512.png">
+<link rel="apple-touch-icon" href="art/icon-180.png">
+<link rel="icon" href="art/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fonts/alegreya.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.5M8 7l4-4 4 4M7 10.5H5.5v10h13v-10H17"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></g></symbol>
+  <symbol id="i-vdots" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="12" cy="5.5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="18.5" r="1.9"/></g></symbol>
+  <symbol id="i-on" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 010 6M18 6.5a8 8 0 010 11"/></symbol>
+  <symbol id="i-off" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-cup" viewBox="0 0 24 24"><path d="M8 4h8l3 14H5zM4.5 18h15v2.5h-15zM7.6 7h8.8"/></symbol>
+  <symbol id="i-score" viewBox="0 0 24 24"><path d="M4 6h9M4 12h13M4 18h6M20 4.5v15"/></symbol>
+  <symbol id="i-rules" viewBox="0 0 24 24"><path d="M6 3.5h12v17H6zM9 8h6M9 12h6M9 16h3.5"/></symbol>
+</svg>
+
+<div id="app">
+  <header>
+    <h1>Perudo</h1>
+    <button class="icon" id="sound" aria-label="Sound"><svg><use href="#i-on"/></svg></button>
+    <button class="icon" id="share" aria-label="Share with friends"><svg><use href="#i-share"/></svg></button>
+  </header>
+  <main>
+    <section id="cup">
+      <div id="stage">
+        <svg id="table" viewBox="0 0 360 440">
+          <defs><filter id="blur" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="11"/></filter></defs>
+          <ellipse id="shade" cx="184" cy="372" rx="148" ry="54" fill="#000" opacity=".6" filter="url(#blur)"/>
+          <g id="dice"></g>
+          <g id="lift"><g id="jig"><image id="cupimg" href="art/cup.webp" x="-20" y="50" width="400" height="400"/></g></g>
+        </svg>
+      </div>
+      <div id="controls">
+        <p id="say" aria-live="polite"></p>
+        <div id="buttons"></div>
+      </div>
+    </section>
+    <section id="score" hidden></section>
+    <section id="rules" hidden></section>
+  </main>
+  <nav>
+    <button data-tab="cup"><svg><use href="#i-cup"/></svg>Cup</button>
+    <button data-tab="score"><svg><use href="#i-score"/></svg>Score</button>
+    <button data-tab="rules"><svg><use href="#i-rules"/></svg>Rules</button>
+  </nav>
+</div>
+<div id="sheet" hidden></div>
+<div id="install" hidden></div>
+<canvas id="confetti" hidden></canvas>
+<script src="rules.js"></script>
+<script src="sound.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
