@@ -212,7 +212,8 @@ const lastBid = () => Table.t.bids[Table.t.bids.length - 1] || null;
 const bidRules = g => ({ strict: Table.t.strict, palifico: g.palifico, total: g.total });
 const turn = g => { const l = lastBid(); return l ? Rules.nextAlive(g.left, l.i) : starter(g); };
 const pluralDie = (q, f) => `<span class="bidbig" aria-label="${Rules.say(q, f)}">${q}<em>×</em><img src="art/d${f}3.webp" alt=""></span>`;
-const tapSwitch = () => `<button class="switch box" role="switch" aria-checked="${!!Table.t.tap}" data-a="tap"><span>Bid in the app<small>${Table.t.tap ? 'Tap your bids. Works from anywhere.' : 'Off: bid out loud, same room or on a call.'}</small></span><i></i></button>` + (Table.t.tap ? `<button class="switch box" role="switch" aria-checked="${anyone()}" data-a="anyone"><span>Anyone can call Perudo<small>${anyone() ? 'Any time, except on your own bid.' : 'Off: only the next player can call.'}</small></span><i></i></button>` : '');
+const tapSwitch = () => `<button class="switch box" role="switch" aria-checked="${!!Table.t.tap}" data-a="tap"><span>Bid in the app<small>${Table.t.tap ? 'Tap your bids. Works from anywhere.' : 'Off: bid out loud, same room or on a call.'}</small></span><i></i></button>` + (Table.t.tap ? `<button class="switch box" role="switch" aria-checked="${anyone()}" data-a="anyone"><span>Anyone can call Perudo<small>${anyone() ? 'Any time, except on your own bid.' : 'Off: only the next player can call.'}</small></span><i></i></button>` : '') +
+  `<button class="switch box" role="switch" aria-checked="${!!Table.t.strict}" data-a="strict"><span>Strict faces<small>${Table.t.strict ? 'The face can never go down.' : 'Off: raise the number, pick any face.'}</small></span><i></i></button>`;
 const anyone = () => Table.t.anyone !== false;
 const mayCall = (g, i) => { const l = lastBid(); return !waiting().length && g.left[i] > 0 && (!Table.t.tap || (!!l && l.i !== i && (anyone() || turn(g) === i))); };
 // The cups stay up for 5 seconds before anyone can move on. After 30, anyone can, in case a phone has gone.
@@ -284,7 +285,7 @@ function drawTableCup() {
   if (t.phase === 'lobby') {
     const h = Table.here(); say = `<span class="code" aria-label="Table code ${Table.code}">${Table.code}</span><small>${h.length > 1 ? 'At the table: ' + esc(list(h.map(p => p.name))) : 'Tell everyone the code. They tap Play together to join.'}</small>` + off;
     b = tapSwitch() + `<button class="btn main" data-a="deal" ${h.length > 1 ? '' : 'disabled'}>${h.length > 1 ? `Start with ${Math.min(8, h.length)} players` : 'Waiting for friends'}</button>`;
-  } else if (g.winner != null) { say = `${name(g.winner)} wins!<small>${esc(quip)}</small>`; b = tapSwitch() + big('deal', 'Play again', 'main') + big('undo', 'Undo last die'); }
+  } else if (g.winner != null) { say = `${name(g.winner)} wins!<small>${esc(quip)}</small>`; b = big('deal', 'Play again', 'main') + big('undo', 'Undo last die'); }
   else if (t.phase === 'open' || t.phase === 'pick') {
     const all = shown(), miss = P.filter((p, k) => g.left[k] && !all[p.id]).map(p => p.name), c = [0, 0, 0, 0, 0, 0, 0]; Object.values(all).flat().forEach(f => c[f]++);
     const by = P.find(p => p.id === t.by);
@@ -359,6 +360,7 @@ function tableAction(a, b) {
   if (a === 'f') { choice.f = +b.dataset.f; return drawCup(); }
   if (a === 'faces') return go('score');
   if (a === 'tap') { store.set('tap', !t.tap); return Table.set({ tap: !t.tap, bids: [] }); }
+  if (a === 'strict') return Table.set({ strict: !t.strict });
   if (a === 'anyone') { store.set('anyone', !anyone()); return Table.set({ anyone: !anyone() }); }
   if (a === 'sel') { sel = sel === b.dataset.id ? null : b.dataset.id; return drawScore(); }
   if (a === 'kick') { sel = null; Table.remove(b.dataset.id); return; }
@@ -384,7 +386,7 @@ async function seatMe(how) {
   if (!name) { err.textContent = 'Add your name first.'; return $('#myname').focus(); }
   if (how === 'join' && code.length !== 3) { err.textContent = 'The code is 3 digits.'; return $('#code').focus(); }
   Sound.init(); busy = true; document.querySelectorAll('#sheet .btn').forEach(b => b.disabled = true); err.textContent = how === 'join' ? 'Finding the table…' : 'Setting the table…';
-  let bad; try { bad = how === 'join' ? await Table.join(name, code) : await Table.create(name, { tap: store.get('tap', false), anyone: store.get('anyone', true), strict }); } catch (e) { bad = 'That didn’t work. Try again.'; }
+  let bad; try { bad = how === 'join' ? await Table.join(name, code) : await Table.create(name, { tap: store.get('tap', false), anyone: store.get('anyone', true), strict: false }); } catch (e) { bad = 'That didn’t work. Try again.'; }
   busy = false; document.querySelectorAll('#sheet .btn').forEach(b => b.disabled = false);
   if (bad) { Sound.bad(); err.textContent = bad; return; }
   Sound.good(); await new Promise(r => setTimeout(r, 500)); $('#sheet').hidden = true; go('cup');
@@ -421,7 +423,7 @@ function drawRules() {
 $('#rules').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; Sound.init(); const d = b.dataset, was = Rules.checkBid(A, B, { strict: isStrict(), palifico: bidPal }).ok;
   if (d.k) { const v = d.k === 'A' ? A : B; if (d.d) v.q += +d.d; if (d.f) v.f = +d.f; }
-  if (d.a === 'pal') bidPal = !bidPal; if (d.a === 'strict') { strict = !isStrict(); store.set('strict', strict); if (Table.on) Table.set({ strict }); }
+  if (d.a === 'pal') bidPal = !bidPal; if (d.a === 'strict') { if (Table.on) Table.set({ strict: !Table.t.strict }); else { strict = !strict; store.set('strict', strict); } }
   const now = Rules.checkBid(A, B, { strict: isStrict(), palifico: bidPal }).ok; Sound[now === was ? 'tap' : now ? 'good' : 'bad'](); drawRules();
 };
 

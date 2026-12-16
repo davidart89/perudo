@@ -151,6 +151,6 @@ nav [aria-current]{color:var(--bone);font-weight:600}
 h1{white-space:nowrap}
 @media(max-width:400px){h1{font-size:25px}header{gap:0}}
 @media(max-width:360px){h1{font-size:21px}#pill{padding:0 10px;font-size:13px}.picker .step button{width:30px!important}.row>.btn{padding:8px 6px;font-size:15px}header{padding-left:14px;padding-right:4px}.icon{width:40px}#buttons .step button{width:36px}#buttons .row .btn{padding:8px 10px;font-size:16px}#controls{padding-left:14px;padding-right:14px}}
-@media(max-height:640px){#say{min-height:44px;font-size:19px;margin-bottom:4px}#buttons{min-height:104px;gap:6px}.btn{min-height:48px}.step button{height:48px}}
+@media(max-height:640px){.switch.box{padding:4px 12px;font-size:15px}.switch.box small{font-size:12.5px;margin:0}#say{min-height:44px;font-size:19px;margin-bottom:4px}#buttons{min-height:104px;gap:6px}.btn{min-height:48px}.step button{height:48px}}
 @media(orientation:landscape) and (max-height:500px){#app{max-width:860px}#cup{flex-direction:row}#controls{width:44%;align-self:center}#stage{height:100%}nav button{flex-direction:row;min-height:40px;gap:8px}}
 @media(prefers-reduced-motion:reduce){*,*::before{animation-duration:.01s!important;animation-iteration-count:1!important}}
