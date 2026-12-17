@@ -79,12 +79,15 @@ const Table = (() => {
   const called = t => t.phase === 'open' ? 1 : 0;
   const newer = (a, b) => {
     if (!b) return true;
+    if (a.room !== b.room && a.club && a.club === b.club) { // two friends opened the same saved room at once: a running game wins, then the later one
+      const live = t => fresh(t) && t.n > 0; if (fresh(a) !== fresh(b)) return fresh(a); if (live(a) !== live(b)) return live(a);
+    }
     if (a.room === b.room) { if (a.n !== b.n) return a.n > b.n; if (a.rid === b.rid && called(a) !== called(b)) return called(a) > called(b); }
     return a.v > b.v || (a.v === b.v && a.w > b.w);
   };
   const sendT = () => T && Net.send('table', T, true);
   function sendMe(extra) {
-    if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name, cup: me.cup, mark: me.mark, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
+    if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name, cup: me.cup, mark: me.mark, bones: me.bones, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
     P[me.id] = mine; Net.send('p/' + me.id, mine, true);
   }
   function put(patch) { // change the shared table and tell everyone
@@ -93,16 +96,30 @@ const Table = (() => {
   }
   const round = patch => put(Object.assign({ phase: 'roll', rid: uid(), n: T.n + 1, bids: [], by: null, undone: null }, patch)); // every new round gets a fresh id
   const tag = p => p.id + ':' + p.joined; // removing someone only removes that visit, so they can come back
+  // Past games travel too, so a phone that missed a night catches up from the others.
+  let logs = { get: () => [], put: () => false }, sentLog = 0, early = null;
+  let logDue = 0;
+  function sendLog() { // at most one every 4 seconds, but never skipped
+    if (logDue || !seat || !T) return; const wait = sentLog + 4000 - Date.now(); if (wait > 0) { logDue = setTimeout(() => { logDue = 0; sendLog(); }, wait); return; }
+    const games = logs.get(); if (games.length) { sentLog = Date.now(); Net.send('log', { club: T.club || '', room: T.room, games }, true); }
+  }
+  function readLog(d) {
+    if (!d || !Array.isArray(d.games)) return; if (!seat || !T) { early = d; return; }
+    if (T.club ? d.club === T.club || d.room === T.room : d.room === T.room) if (logs.put(d.games)) setTimeout(sendLog, 500 + Math.random() * 3000); // they’re missing some of ours
+  }
+  function seated() { const d = early; early = null; sentLog = 0; if (d) readLog(d); Net.send('hi', {}, false); sendLog(); changed(T); }
   function note(sub, d, kept) {
-    if (sub === 'hi') { if (seat) { sendT(); sendMe(); } return; }
+    if (sub === 'hi') { if (seat) { sendT(); sendMe(); sendLog(); } return; }
+    if (sub === 'log') return readLog(d);
     if (sub === 'table') {
       if (!d || typeof d.v !== 'number' || !Array.isArray(d.players) || !Array.isArray(d.ev) || !Array.isArray(d.bids)) return;
       if (!seat) { if (resolve) { if (newer(d, T)) T = d; if (fresh(T)) resolve(T); } return; }
       if (!newer(d, T)) { if (newer(T, d) && Date.now() - lastFix > 3000) { lastFix = Date.now(); sendT(); } return; }
-      if (d.room !== seat.room) return drop('That table has closed.');
+      const moved = d.room !== seat.room; if (moved && !(d.club && T.club === d.club)) return drop('That table has closed.');
+      if (moved) { seat.room = d.room; store.set('seat', seat); mine = null; }
       const old = T; T = d; store.set('table', T);
       if (T.kicked.includes(tag({ id: me.id, joined: seat.joined }))) return drop('You were removed from the table.');
-      changed(old); if (seat && T.closed) put({ closed: false }); // someone shut it while this phone was asleep
+      if (moved) sendMe(); changed(old); if (seat && T.closed) put({ closed: false }); // someone shut it while this phone was asleep
     } else if (sub.startsWith('p/') && d && d.id === sub.slice(2) && d.id !== me.id && typeof d.name === 'string') {
       const was = P[d.id]; if (was && was.ts >= d.ts) return; P[d.id] = d; d.name = d.name.slice(0, 16); d.seen = kept ? Math.min(Date.now(), d.ts) : Date.now(); // go by our own clock, theirs may be off
       if (seat) changed(T);
@@ -110,9 +127,9 @@ const Table = (() => {
   }
   let lost = '';
   function drop(why) { const old = T; lost = why; seat = null; T = null; P = {}; mine = null; store.set('seat', null); store.set('table', null); Net.close(); changed(old); lost = ''; }
-  const state = subscribed => { if (subscribed) { Net.send('hi', {}, false); if (seat) { sendT(); sendMe(); } } if (seat) changed(T); };
+  const state = subscribed => { if (subscribed) { Net.send('hi', {}, false); if (seat) { sendT(); sendMe(); sentLog = 0; sendLog(); } } if (seat) changed(T); };
   const look = (code, making) => new Promise(done => { // is anyone at this table?
-    T = null; P = {}; let t, since = 0; const began = Date.now(); const ask = setInterval(() => { // keep asking, in case a relay is slow
+    T = null; P = {}; early = null; let t, since = 0; const began = Date.now(); const ask = setInterval(() => { // keep asking, in case a relay is slow
       if (!since && Date.now() - began > (navigator.onLine === false ? 1500 : 11000)) return end('offline');
       Net.send('hi', {}, false); if (!since) return; const n = Date.now() - since;
       if (n > (Net.allUp() ? making ? 1800 : 4000 : making ? 3000 : 8000)) end(null);
@@ -130,6 +147,7 @@ const Table = (() => {
   addEventListener('online', () => seat && Net.wake());
   const unique = ps => { const used = {}; return ps.map(p => { let n = p.name, k = 2; while (used[n.toLowerCase()]) n = p.name.slice(0, 13) + ' ' + k++; used[n.toLowerCase()] = 1; return { id: p.id, name: n }; }); }; // two Bens become Ben and Ben 2
   const setName = n => { me.name = n; store.set('me', me); };
+  const blank = (room, rules, club) => ({ ver: 4, n: 0, room, phase: 'lobby', rid: uid(), players: [], ev: [], bids: [], by: null, first: 0, game: null, kicked: [], closed: false, tap: rules.tap, anyone: rules.anyone, strict: rules.strict, look: rules.look, club: club || null });
   return {
     get on() { return !!seat; }, get t() { return T; }, get code() { return seat && seat.code; }, get me() { return me; }, get up() { return Net.up(); }, get lost() { return lost; },
     here, note: id => { const p = P[id]; return p && T && p.room === T.room ? p : null; },
@@ -140,16 +158,27 @@ const Table = (() => {
       setName(name);
       for (let i = 0; i < 6; i++) {
         const code = String(100 + rand(900)), got = await look(code, true); if (got === 'cancel') { Net.close(); T = null; return got; } if (got === 'offline') { Net.close(); return 'Can’t connect. Check your signal and try again.'; } if (got) continue;
-        const room = uid(); sit(code, room); put({ ver: 4, n: 0, room, phase: 'lobby', rid: uid(), players: [], ev: [], bids: [], by: null, first: 0, game: null, kicked: [], closed: false, tap: rules.tap, anyone: rules.anyone, strict: rules.strict, look: rules.look }); sendMe(); changed(null); return '';
+        const room = uid(); sit(code, room); put(blank(room, rules)); sendMe(); changed(null); return '';
       }
       return 'Couldn’t find a free code. Try again.';
     },
     async join(name, code) {
       setName(name); const got = await look(code, false);
       if (got === 'cancel') { Net.close(); T = null; return got; }
-      if (got === 'offline' || !got) { Net.close(); T = null; return got ? 'Can’t connect. Check your signal and try again.' : 'No table with that code. Check the number, and make sure everyone has closed and reopened the app to get the latest version.'; }
-      sit(code, got.room); store.set('table', T); sendMe(); sendT(); changed(null); return '';
+      if (got === 'offline' || !got) { Net.close(); T = null; return got ? 'Can’t connect. Check your signal and try again.' : 'No table with that code right now. Check the number, or open it yourself.'; }
+      sit(code, got.room); store.set('table', T); sendMe(); sendT(); changed(null); seated(); return '';
     },
+    async enter(name, code, club, rules) { // a saved room: walk in if friends are there, open it if not
+      setName(name); const got = await look(code, true);
+      if (got === 'cancel') { Net.close(); T = null; return got; }
+      if (got === 'offline') { Net.close(); T = null; return 'Can’t connect. Check your signal and try again.'; }
+      if (got && club && got.club !== club) { Net.close(); T = null; return `Another table is using ${code} right now. If it’s your friends, type the code and tap Join.`; }
+      const room = got ? got.room : uid(); sit(code, room);
+      if (got) { store.set('table', T); sendMe(); sendT(); } else { put(blank(room, rules, club || uid())); sendMe(); }
+      changed(null); seated(); return '';
+    },
+    keep() { if (T && !T.club) put({ club: uid() }); },
+    history(get, put) { logs = { get, put }; }, sendLog,
     style(patch) { Object.assign(me, patch); store.set('me', me); sendMe(); }, // my cup: travels with my own note, so it never touches the game
     cancel() { if (resolve) resolve('cancel'); },
     dealIn() { if (T.phase === 'roll' && !T.ev.length && !T.bids.length && T.players.length < 8 && !T.players.some(p => p.id === me.id)) put({ players: unique([...T.players, { id: me.id, name: me.name }]) }); },
