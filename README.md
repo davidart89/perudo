@@ -12,6 +12,7 @@ Play: https://davidart89.github.io/perudo/ (open it on a phone and follow the st
 - **Sets** put a matching cup, dice and table on in one tap (`sets` in `looks.js`). Dice are personal, like cups.
 - **Saved rooms** keep a 3-digit code for a group. A hidden room id travels with the code, so a stranger’s table on the same number is never mixed in. If several friends open the room at once, their phones settle on one table.
 - **Past games** (date, time, players, winner) live on each phone. Phones at the same table or room swap what they remember, so one that missed a night catches up. The winner of the last finished game wears the crown.
+- **Chat** works on linked tables. Messages pass through the relays once, scrambled like everything else, and are never stored there; phones forget them when the table ends.
 - **Bid in the app** is a per-table switch for playing remotely. Players bid in turn, anyone but the bidder can call Perudo (or only the next player, with a second switch), and the app works out who loses. The cups stay up for 3 seconds, then only the player who lost can start the next round (the next player if they’re out, anyone after 15 seconds).
 - Unlinked games stay on the phone that keeps score. Finished games are saved under `perudo.games` in local storage, ready for lifetime wins.
 - `node test.js` checks the bidding and scoring rules.

@@ -105,6 +105,7 @@ const Sound = (() => {
     tap: safe(() => knock(0, 1.5, .4)),
     lose: safe(() => { knock(0, 1.1, .5); knock(.13, .75, .6); }),
     gone: safe(() => { knock(0, 1, .5); knock(.16, .76, .55); knock(.34, .52, .6); thud(.34, 90, 36, .7, .5); }),
+    pop: safe(() => { thud(0, 520, 760, .09, .22); thud(.07, 700, 980, .08, .16); }),
     nudge: safe(() => { knock(0, 1.4, .6); knock(.12, 1.4, .6); }),
     good: safe(() => { note(440, 0, .5); note(659.3, .09, .5); }),
     bad: safe(() => { knock(0, .8, .5); knock(.12, .8, .5); }),

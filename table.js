@@ -107,10 +107,15 @@ const Table = (() => {
     if (!d || !Array.isArray(d.games)) return; if (!seat || !T) { early = d; return; }
     if (T.club ? d.club === T.club || d.room === T.room : d.room === T.room) if (logs.put(d.games)) setTimeout(sendLog, 500 + Math.random() * 3000); // they’re missing some of ours
   }
+  let heard = new Set(), onSay = () => {}, said = 0;
   function seated() { const d = early; early = null; sentLog = 0; if (d) readLog(d); Net.send('hi', {}, false); sendLog(); changed(T); }
   function note(sub, d, kept) {
     if (sub === 'hi') { if (seat) { sendT(); sendMe(); sendLog(); } return; }
     if (sub === 'log') return readLog(d);
+    if (sub === 'say') { // banter: arrives once per relay, so keep the first copy; never stored by the relays
+      if (!seat || !T || !d || d.room !== T.room || d.id === me.id || typeof d.text !== 'string' || typeof d.k !== 'string' || heard.has(d.k)) return; heard.add(d.k); if (heard.size > 300) heard = new Set([...heard].slice(-100));
+      const p = P[d.id]; if (!p || p.room !== T.room || T.kicked.includes(tag(p))) return; const text = d.text.trim().slice(0, 120); if (text) onSay({ id: p.id, name: p.name, text }); return;
+    }
     if (sub === 'table') {
       if (!d || typeof d.v !== 'number' || !Array.isArray(d.players) || !Array.isArray(d.ev) || !Array.isArray(d.bids)) return;
       if (!seat) { if (resolve) { if (newer(d, T)) T = d; if (fresh(T)) resolve(T); } return; }
@@ -177,6 +182,8 @@ const Table = (() => {
       if (got) { store.set('table', T); sendMe(); sendT(); } else { put(blank(room, rules, club || uid())); sendMe(); }
       changed(null); seated(); return '';
     },
+    onSay(f) { onSay = f; },
+    say(text) { text = String(text).trim().slice(0, 120); if (!seat || !T || !text || Date.now() - said < 600) return ''; said = Date.now(); Net.send('say', { k: uid(), id: me.id, room: T.room, text }, false); return text; },
     keep() { if (T && !T.club) put({ club: uid() }); },
     history(get, put) { logs = { get, put }; }, sendLog,
     style(patch) { Object.assign(me, patch); store.set('me', me); sendMe(); }, // my cup: travels with my own note, so it never touches the game

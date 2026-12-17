@@ -361,7 +361,7 @@ function syncCup() { // make this phone's cup match the shared table
   save();
 }
 function onTable(old) {
-  drawPill(); const t = Table.t;
+  drawPill(); drawChat(); const t = Table.t;
   if (!Table.on) {
     drawCall(); cup = store.get('cup', { phase: 'ready', n: 5, dice: [] }); shaking = false; line = ''; sel = null; game = store.get('game', null); $('#sheet').hidden = true; dress(); go(Table.lost ? 'cup' : tab);
     if (Table.lost) $('#say').textContent = Table.lost; return;
@@ -521,6 +521,45 @@ async function seatMe(how, saved) {
   Sound.good(); $('#sheet').hidden = true; go('cup');
 }
 
+/* ---------- chat ---------- */
+// Lives in memory for this table only. Quick lines take one tap; typing is there for the longer insults.
+const QUICK = ['Liar!', 'No chance', 'Prove it', 'Hurry up!', 'Nice one', 'I’m scared', 'Easy', 'Drink!'], FACES = ['😂', '🤥', '🔥', '💀', '👑', '🍻'];
+let chat = { room: '', list: [] }, unread = 0, draft = ''; try { chat = JSON.parse(sessionStorage.getItem('chat')) || chat; } catch (e) {}
+const chatting = () => !$('#sheet').hidden && !!$('#chatlog');
+function heardSay(m, mine) {
+  if (chat.room !== Table.t.room) chat = { room: Table.t.room, list: [] };
+  chat.list = [...chat.list, { name: m.name, text: m.text, mine: !!mine }].slice(-60); try { sessionStorage.setItem('chat', JSON.stringify(chat)); } catch (e) {}
+  if (chatting()) drawLog(); if (mine) return;
+  Sound.pop(); if (chatting()) return; unread++; drawChat();
+  const t = document.createElement('p'), b = document.createElement('b'); b.textContent = m.name; t.append(b, m.text); $('#toasts').append(t);
+  while ($('#toasts').children.length > 2) $('#toasts').firstChild.remove(); setTimeout(() => t.remove(), 4200);
+}
+function drawChat() { // the button, with a dot when there’s something new
+  const b = $('#chat'); b.hidden = !Table.on; if (!Table.on) { unread = 0; $('#toasts').textContent = ''; if (chat.list.length) { chat = { room: '', list: [] }; try { sessionStorage.removeItem('chat'); } catch (e) {} } }
+  b.lastChild.hidden = !unread; b.lastChild.textContent = unread > 9 ? '9+' : unread || ''; b.setAttribute('aria-label', unread ? `Chat, ${unread} new` : 'Chat');
+}
+function drawLog() {
+  const l = $('#chatlog'), list = Table.on && chat.room === Table.t.room ? chat.list : [];
+  l.innerHTML = list.length ? list.map(m => `<p class="${m.mine ? 'mine' : ''}">${m.mine ? '' : `<b>${esc(m.name)}</b>`}<span>${esc(m.text)}</span></p>`).join('') : '<p class="dim">Say something. Everyone at the table sees it.</p>'; l.scrollTop = l.scrollHeight;
+}
+function say(text) { const t = Table.say(text); if (t) { heardSay({ name: Table.me.name, text: t }, true); Sound.tap(); } return !!t; }
+// The text box sits in its own small frame. Throwing the frame away afterwards forgets the typing,
+// so shaking an iPhone for the next roll shouldn’t bring up its “Undo Typing” box.
+function typeBox() {
+  const f = document.createElement('iframe'); f.title = 'Message'; f.srcdoc = '<!DOCTYPE html><meta charset="utf-8"><style>*{box-sizing:border-box;margin:0}body{background:transparent}input{width:100%;height:50px;border:0;border-radius:14px;padding:0 14px;background:#0006;color:#f3e8d2;font:400 17px -apple-system,system-ui,Roboto,sans-serif;outline:0;box-shadow:inset 0 0 0 1px #f3e8d226;-webkit-appearance:none}input:focus{box-shadow:inset 0 0 0 2px #f3e8d2}input::placeholder{color:#cdb69899}</style><input maxlength="120" placeholder="Message" aria-label="Message" autocomplete="off" enterkeyhint="send">';
+  f.onload = () => { const i = f.contentDocument.querySelector('input'); i.value = draft; i.oninput = () => { draft = i.value; }; i.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendTyped(); } }; };
+  $('#typebox').append(f);
+}
+function sendTyped() { if (!say(draft)) return; draft = ''; const f = $('#typebox iframe'), i = f && f.contentDocument.querySelector('input'); if (i) i.value = ''; }
+$('#chat').onclick = () => {
+  Sound.init(); Sound.tap(); if (!Table.on) return; const s = $('#sheet'); s.classList.remove('look'); s.classList.add('high'); unread = 0; $('#toasts').textContent = '';
+  s.innerHTML = `<div class="pane" role="dialog" aria-modal="true" aria-label="Chat"><div class="top"><h2>Chat</h2><button class="icon" data-a="close" aria-label="Close">${svg('x')}</button></div><div id="chatlog"></div>
+    <div class="quick">${QUICK.map(q => `<button data-a="quick">${q}</button>`).join('')}</div><div class="quick faces">${FACES.map(q => `<button data-a="quick">${q}</button>`).join('')}</div>
+    <div class="row"><div id="typebox"></div><button class="btn main" style="flex:none" data-a="sendtyped">Send</button></div></div>`;
+  s.hidden = false; typeBox(); drawLog(); drawChat();
+};
+new MutationObserver(() => { const f = $('#typebox iframe'); if ($('#sheet').hidden && f) f.remove(); }).observe($('#sheet'), { attributes: true, attributeFilter: ['hidden'] });
+
 /* ---------- rules ---------- */
 let strict = store.get('strict', false), bidPal = false, A = { q: 3, f: 4 }, B = { q: 4, f: 3 };
 const isStrict = () => Table.on ? !!Table.t.strict : strict;
@@ -577,6 +616,7 @@ $('#sheet').onclick = e => {
   if (b && b.dataset.a === 'forget') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Sure?'; return; } rooms = rooms.filter(r => r.club !== b.dataset.club); store.set('rooms', rooms); b.closest('.row').remove(); return; }
   if (b && b.dataset.a === 'keep') { if (Table.on && tableFree()) { Sound.good(); Table.keep(); $('#pill').onclick(); } return; }
    if (e.target === s) s.hidden = true; if (!b) return; const a = b.dataset.a; if (styling() && a !== 'close') return restyle(b);
+  if (a === 'quick') { if (say(b.textContent)) s.hidden = true; return; } if (a === 'sendtyped') return sendTyped(); // a quick line drops you straight back in the game
   if (a === 'sendcode') navigator.share({ text: `Poesdo table ${Table.code}. Open Poesdo, tap Play together and type ${Table.code}. Don’t have it yet? ${URL_}` }).catch(() => {});
   if (a === 'leavetable') { if (!b.dataset.sure) { b.dataset.sure = 1; b.classList.add('hot'); b.textContent = 'Tap again to leave'; return; } b.disabled = true; b.textContent = 'Leaving…'; quip = ''; Table.leave(); }
   if (a === 'close') s.hidden = true; if (a === 'copy') copy(b); if (a === 'how') { s.hidden = true; showInstall(); }
@@ -622,7 +662,7 @@ if ('serviceWorker' in navigator) {
   }, 1500);
 }
 let first = 'cup', skip = false; try { first = sessionStorage.getItem('tab') || 'cup'; skip = !!sessionStorage.getItem('browser'); sessionStorage.removeItem('tab'); } catch (e) {}
-drawSound(); drawPill(); Table.onChange(onTable); Table.history(() => Table.on ? giveGames() : [], takeGames); Table.resume(); if (Table.on) syncCup(); dress(); go(first); if (!installed && !skip) showInstall();
+drawSound(); drawPill(); drawChat(); Table.onSay(m => heardSay(m)); Table.onChange(onTable); Table.history(() => Table.on ? giveGames() : [], takeGames); Table.resume(); if (Table.on) syncCup(); dress(); go(first); if (!installed && !skip) showInstall();
 try { // carry on joining after the quick reload
   const p = JSON.parse(sessionStorage.getItem('seat') || 'null'); sessionStorage.removeItem('seat');
   if (p && !Table.on) { $('#pill').onclick(); $('#myname').value = p.name; $('#code').value = p.code; if (p.how === 'open') $('#openit').dataset.code = p.code; seatMe(p.how, p.saved); }
