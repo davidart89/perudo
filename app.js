@@ -114,7 +114,7 @@ function holdToPeek(el) {
   el.onkeyup = () => peek(false);
 }
 /* ---------- style: your own cup, everyone's table ---------- */
-let musicOn = store.get('music', false);
+let musicOn = store.get('music', true);
 const lookNow = () => Looks.table(Table.on ? Table.t.look : store.get('look', 'rosewood'));
 const tableFree = () => !Table.on || Table.t.phase === 'lobby' || tableGame().winner != null; // a shared table only changes between games
 let drawnTop = null;
@@ -132,7 +132,6 @@ function drawStyle() { // update in place, so the rows keep their scroll positio
   s.querySelectorAll('[data-set]').forEach(b => { const x = Looks.sets[b.dataset.set]; b.setAttribute('aria-checked', x.cup === Looks.cup(me.cup) && x.dice === Looks.bones(me.bones) && (x.table === l || !free)); });
   s.querySelectorAll('[data-look]').forEach(b => { b.setAttribute('aria-checked', b.dataset.look === l); b.disabled = !free; });
   s.querySelectorAll('[data-letter]').forEach(b => b.disabled = m.length > 2); s.querySelector('.rub').disabled = !m;
-  s.querySelector('[data-a=music]').setAttribute('aria-checked', musicOn);
   $('#who-table').textContent = !Table.on || Table.local ? '' : free ? 'Changes for everyone' : 'Change it between games';
 }
 $('#style').onclick = () => {
@@ -142,14 +141,12 @@ $('#style').onclick = () => {
     <div class="sub"><h3>Your cup</h3></div><div class="swipe" role="radiogroup" aria-label="Your cup">${Object.keys(Looks.cups).map(k => `<button role="radio" data-cup="${k}"><svg></svg>${Looks.cups[k].name}</button>`).join('')}</div>
     <div class="sub"><h3>Your dice</h3></div><div class="swipe bones" role="radiogroup" aria-label="Your dice">${Object.keys(Looks.dice).map(k => `<button role="radio" data-bones="${k}"><img src="${Looks.die(k, 5, 0)}" alt="">${Looks.dice[k]}</button>`).join('')}</div>
     <div class="sub"><h3>Table</h3><span id="who-table"></span></div><div class="swipe" role="radiogroup" aria-label="Table">${Object.keys(Looks.tables).map(k => `<button role="radio" data-look="${k}"><img src="art/mini-${k}.webp" alt="">${Looks.tables[k]}</button>`).join('')}</div>
-    <div class="pad" style="margin-top:8px"><button class="switch" role="switch" data-a="music"><span>Table music<small>Each table has its own. In the same room, turn it on for one phone only.</small></span><i></i></button></div>
     <div class="sub"><h3>Initials on your cup</h3><span>Up to three</span></div><div class="pad"><div class="letters">${[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(c => `<button data-letter="${c}">${c}</button>`).join('')}<button class="rub" data-a="rub" aria-label="Delete last letter">${svg('back')}</button></div></div></div>`;
   s.hidden = false; drawStyle(); s.querySelectorAll('[aria-checked=true]').forEach(b => { b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 130; });
 };
 function restyle(b) { // a tap inside the Style sheet
   const d = b.dataset, m = Looks.initials(Table.me.mark);
-  if (d.a === 'music') { musicOn = !musicOn; store.set('music', musicOn); Sound.tap(); if (musicOn && !soundOn) $('#sound').onclick(); }
-  else if (d.set) {
+  if (d.set) {
     const x = Looks.sets[d.set]; Table.style({ cup: x.cup, bones: x.dice }); preload(); Sound.cup(x.cup); Sound.slam(3); buzz(30);
     if (tableFree()) { store.set('look', x.table); if (Table.on && Table.t.look !== x.table) Table.set({ look: x.table }); }
   } else if (d.bones) { Table.style({ bones: d.bones }); preload(); Sound.rattle(.7, 3); }
@@ -302,9 +299,9 @@ const tapSwitch = () => (Table.local ? '' : `<button class="switch box" role="sw
   `<button class="switch box" role="switch" aria-checked="${!!Table.t.strict}" data-a="strict"><span>Strict faces<small>${Table.t.strict ? 'The face can never go down.' : 'Off: raise the number, pick any face.'}</small></span><i></i></button>`;
 const anyone = () => Table.t.anyone !== false;
 const mayCall = (g, i) => { const l = lastBid(); return !waiting().length && g.left[i] > 0 && (!Table.t.tap || (!!l && l.i !== i && (anyone() || turn(g) === i))); };
-// The cups stay up for 3 seconds before anyone can move on. After 15, anyone can, in case a phone has gone.
-const HOLD = 3000;
-let up = { rid: '', at: 0, full: 0 }, choice = null;
+// Whoever lost can move on straight away; otherwise the next round starts by itself after 3 seconds. After 15, anyone can, in case a phone has gone.
+const HOLD = window.PERUDO_HOLD || 3000;
+let up = { rid: '', at: 0, full: 0, due: 0 }, choice = null;
 function verdict(g) { // tapped bids only: did the bid hold, and who pays?
   const t = Table.t, l = lastBid(), c = t.players.findIndex(p => p.id === t.by); if (!t.tap || t.phase !== 'open' || !l || c < 0) return null;
   const all = shown(); if (t.players.some((p, k) => g.left[k] && !all[p.id])) return null;
@@ -313,11 +310,14 @@ function verdict(g) { // tapped bids only: did the bid hold, and who pays?
 }
 function holdUp() {
   const t = Table.t, now = Date.now(); if (t.phase !== 'open') return { left: 0, any: true };
-  if (up.rid !== t.rid) up = { rid: t.rid, at: now, full: 0 };
-  const g = tableGame(), all = shown(); if (!up.full && viewed === t.rid && !t.players.some((p, k) => g.left[k] && !all[p.id])) up.full = now;
-  return { left: up.full ? Math.max(0, Math.ceil((HOLD - (now - up.full)) / 1000)) : HOLD / 1000, full: !!up.full, any: now - up.at > 15000 };
+  if (up.rid !== t.rid) up = { rid: t.rid, at: now, full: 0, due: 0 };
+  const g = tableGame(), all = shown(); if (!up.full && viewed === t.rid && !t.players.some((p, k) => g.left[k] && !all[p.id])) { up.full = now; up.due = Math.max(now, up.at + 2500) + HOLD; } // give phones still on the Perudo screen their 3 seconds too
+  return { left: up.full ? Math.max(0, Math.ceil((up.due - now) / 1000)) : HOLD / 1000, ms: up.due - up.full, full: !!up.full, any: now - up.at > 15000 };
 }
-setInterval(() => { if (Table.on && Table.t.phase === 'open' && tab === 'cup' && !shaking) drawCup(); }, 400);
+setInterval(() => {
+  if (!Table.on || Table.t.phase !== 'open' || tab !== 'cup' || shaking) return; drawCup();
+  const h = holdUp(), v = h.full && !h.left && $('#sheet').hidden && !document.hidden ? verdict(tableGame()) : null; if (v && v.next === seatNo()) Table.lose(v.loser); // looking at the score or chatting holds it
+}, 400);
 // Keep the game moving: a tap on the shoulder for whoever everyone is waiting for.
 let slow = { key: '', at: 0, n: 0 };
 setInterval(() => {
@@ -434,8 +434,8 @@ function openButtons(g, i, h, v) {
   if (!h.full) main = wait('Counting…');
   else if (v) {
     const over = g.left[v.loser] === 1 && g.left.filter(n => n).length === 2, go = over ? 'Finish' : 'Next round';
-    main = v.next !== i && !h.any ? wait(`Waiting for ${esc(t.players[v.next].name)}`) : h.left ? wait(`${go} in ${h.left}`) : `<button class="btn main" data-a="lose" data-i="${v.loser}" data-rid="${t.rid}">${go}</button>`;
-  } else main = i < 0 || !g.left[i] ? wait('Waiting for the loser') : h.left ? wait(`I lost a die (${h.left})`) : `<button class="btn main" data-a="lose" data-i="${i}" data-rid="${t.rid}">I lost a die</button>`;
+    main = v.next !== i && !h.any && !Table.local ? wait(`Waiting for ${esc(t.players[v.next].name)}`) : `<button class="btn main auto" style="--ms:${h.ms}ms" data-a="lose" data-i="${v.loser}" data-rid="${t.rid}">${go}</button>`;
+  } else main = i < 0 || !g.left[i] ? wait('Waiting for the loser') : `<button class="btn main" data-a="lose" data-i="${i}" data-rid="${t.rid}">I lost a die</button>`;
   return (v ? '' : '<p class="ask">Whoever lost taps to start the next round</p>') + `<div class="row">${faces}${main}</div>`;
 }
 function bidPicker(g, peekB) {
@@ -452,7 +452,7 @@ function drawTableScore() {
   const foot = `<div class="row" style="margin-top:14px">${t.ev.length && !Table.local ? '<button class="btn" data-a="undo">Undo last die</button>' : ''}<button class="btn ${leaving ? 'hot' : ''}" data-a="leave">${leaving ? 'Tap again to leave' : Table.local ? 'Leave game' : 'Leave table'}</button></div>${Table.local ? '' : '<p class="dim center" style="margin-top:14px">Someone stuck or gone? Tap their name to remove them.</p>'}`;
   const rows = t.phase === 'lobby' ? Table.here().map(p => ({ id: p.id, name: p.name, right: p.id === Table.me.id ? 'You' : Table.away(p.id) ? 'Away' : 'Here' })) : t.players.map((p, i) => {
     const d = all[p.id], right = !g.left[i] ? 'Out' : d ? d.map(f => `<i class="f ${f === 1 ? 'ace' : ''}">${f}</i>`).join('') : [0, 1, 2, 3, 4].map(k => `<i class="${k < g.left[i] ? '' : 'off'}"></i>`).join('');
-    return { id: p.id, name: p.name, next: g.starter === i, out: !g.left[i], right, sub: g.left[i] && g.winner == null ? Table.away(p.id) ? 'Away' : w.includes(p) ? 'Not rolled yet' : t.phase === 'roll' ? 'Rolled' : '' : '' };
+    return { id: p.id, name: p.name, next: g.starter === i, out: !g.left[i], right, sub: Table.local && Brain.BOTS[p.id.slice(4)] ? Brain.BOTS[p.id.slice(4)].trait : g.left[i] && g.winner == null ? Table.away(p.id) ? 'Away' : w.includes(p) ? 'Not rolled yet' : t.phase === 'roll' ? 'Rolled' : '' : '' };
   });
   const top = t.phase === 'lobby' ? `<div class="card status"><b>${Table.code}</b><div><strong>Your table code</strong>Start the game from the Cup tab.</div></div>` : g.winner != null ? `<div class="card winner"><h3>Winner</h3><div class="big">${esc(t.players[g.winner].name)}</div><p class="dim">${esc(quip || WIN[0])}</p><button class="btn main" style="width:100%;margin-top:18px" data-a="deal">Play again</button></div>` : `<div class="card status ${g.palifico ? 'pal' : ''}"><b>${g.total}</b><div><strong>${g.palifico ? 'Palifico! Ones aren’t wild.' : 'dice in play'}</strong>${g.starter == null ? esc(t.players[t.first].name) + ' starts.' : esc(t.players[g.starter].name) + (g.palifico ? ' starts and sets the face.' : ' starts. ' + esc(quip))}</div></div>`;
   if (t.phase !== 'lobby' && g.winner != null) { // standings, best first
@@ -607,7 +607,10 @@ $('#rules').onclick = e => {
 
 /* ---------- header, share, install ---------- */
 let soundOn = store.get('sound', true); Sound.set(soundOn);
-const drawSound = () => { $('#sound').innerHTML = svg(soundOn ? 'on' : 'off'); $('#sound').setAttribute('aria-label', soundOn ? 'Turn sound off' : 'Turn sound on'); };
+const drawSound = () => { $('#sound').innerHTML = svg(soundOn ? 'on' : 'off'); $('#sound').setAttribute('aria-label', soundOn ? 'Turn sound off' : 'Turn sound on'); const m = musicOn && soundOn; $('#music').innerHTML = svg(m ? 'note' : 'noteoff'); $('#music').setAttribute('aria-label', m ? 'Turn music off' : 'Turn music on'); };
+$('#music').onclick = () => { // music needs sound, so turning it on turns both on
+  musicOn = !(musicOn && soundOn); store.set('music', musicOn); if (musicOn && !soundOn) { soundOn = true; store.set('sound', true); Sound.set(true); } Sound.init(); Sound.music(musicOn ? lookNow() : ''); Sound.tap(); drawSound();
+};
 $('#sound').onclick = () => { soundOn = !soundOn; Sound.set(soundOn); store.set('sound', soundOn); Sound.init(); Sound.tap(); drawSound(); };
 const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
 const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;

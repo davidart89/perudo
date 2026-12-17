@@ -89,7 +89,7 @@ const Table = (() => {
   };
   const sendT = () => T && !local() && Net.send('table', T, true);
   function sendMe(extra) {
-    if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name || 'Rookie', cup: me.cup, mark: me.mark, bones: me.bones, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
+    if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name || 'Guest', cup: me.cup, mark: me.mark, bones: me.bones, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
     P[me.id] = mine; if (!local()) Net.send('p/' + me.id, mine, true);
   }
   function put(patch) { // change the shared table and tell everyone

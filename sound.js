@@ -25,17 +25,35 @@ const Sound = (() => {
   }
   // iPhone: 'playback' is heard even with the silent switch on. Muted in the app, step back so music keeps playing.
   // Only touch it when it really changes: setting it again, even to the same value, can make the sound stutter.
-  const session = () => { const want = on ? 'playback' : 'ambient'; if (mode === want) return; mode = want; try { if (navigator.audioSession) navigator.audioSession.type = want; } catch (e) {} };
-  let stuck = 0, mode = '';
+  const session = () => { const want = on && !shy ? 'playback' : 'ambient'; if (mode === want) return; mode = want; try { if (navigator.audioSession) navigator.audioSession.type = want; } catch (e) {} };
+  // iPhones can cut a web app's sound (a call, a lock, another app) and still report that all is well. So don't take its
+  // word for it: check the clock moves and that something really comes out, and rebuild on the next touch if not.
+  let stuck = 0, mode = '', dead = '', // dead: '' fine, 'away' start clean, 'bad' it failed
+    meter = null, quiet = 0, seen = null, built = 0, shy = false, waking = null;
+  function rebuild() {
+    if (dead === 'away') shy = false; else if (Date.now() - built < 15000) shy = !shy; // the last rebuild didn't hold: try the gentler audio mode, which can share with a call
+    const old = ctx; dead = ''; quiet = 0; seen = null; ctx = null; tune = null; mode = ''; try { old.close().catch(() => {}); } catch (e) {}
+  }
+  function frozen() { // says it's running, but its clock has stopped
+    if (!ctx || ctx.state !== 'running') { seen = null; return false; } const t = Date.now();
+    if (!seen || seen.c !== ctx) { seen = { c: ctx, t, at: ctx.currentTime }; return false; } if (t - seen.t < 400) return false;
+    const stopped = ctx.currentTime - seen.at < .05; seen = { c: ctx, t, at: ctx.currentTime }; return stopped;
+  }
+  function listen() { // was the last sound really heard?
+    const c = ctx, m = meter; let peak = 0, n = 0, bad = false; const d = new Float32Array(1024);
+    const t = setInterval(() => { if (c !== ctx || c.state !== 'running') return clearInterval(t); m.getFloatTimeDomainData(d); for (const v of d) { if (v !== v) bad = true; else if (v > peak) peak = v; } if (++n < 10) return; clearInterval(t); quiet = peak > .0005 && !bad ? 0 : quiet + 1; if (bad || quiet > 1 || frozen()) dead = 'bad'; }, 30);
+  }
+  let lastListen = 0;
   function init() {
+    if (ctx && (dead || frozen())) rebuild();
     session();
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-      ctx = new AC();
+      ctx = new AC(); built = Date.now();
       const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 12; comp.ratio.value = 8; comp.attack.value = .003; comp.release.value = .16;
       // everything passes a soft ceiling, so loud moments round off instead of crackling
       const soft = ctx.createWaveShaper(), curve = new Float32Array(2049), trim = ctx.createGain(); for (let i = 0; i < 2049; i++) curve[i] = .92 * Math.tanh((i / 1024 - 1) * 1.9) / Math.tanh(1.9);
-      soft.curve = curve; trim.gain.value = .5; out = ctx.createGain(); out.gain.value = .95; out.connect(comp); comp.connect(trim); trim.connect(soft); soft.connect(ctx.destination);
+      soft.curve = curve; trim.gain.value = .5; out = ctx.createGain(); out.gain.value = .95; out.connect(comp); comp.connect(trim); trim.connect(soft); soft.connect(ctx.destination); meter = ctx.createAnalyser(); meter.fftSize = 1024; soft.connect(meter);
       bed = ctx.createGain(); bed.gain.value = 1; bed.connect(soft); // music goes under everything else
       // a little room around everything
       const room = ctx.createConvolver(), wet = ctx.createGain(); wet.gain.value = .2;
@@ -48,8 +66,8 @@ const Sound = (() => {
     }
     band();
     if (ctx.state !== 'running') {
-      const c = ctx; c.resume().catch(() => {}); clearTimeout(stuck); // after a lock or a call iPhones can leave sound dead: build it again on the next tap
-      stuck = setTimeout(() => { if (ctx === c && c.state !== 'running' && !document.hidden) { ctx = null; c.close().catch(() => {}); } }, 1200);
+      const c = ctx; c.resume().catch(() => {}); if (waking === c) return; waking = c; clearTimeout(stuck); // after a lock or a call iPhones can leave sound dead: build it again on the next tap
+      stuck = setTimeout(() => { waking = null; if (ctx === c && c.state !== 'running' && !document.hidden) { if (Date.now() - built < 15000) shy = !shy; mode = ''; tune = null; ctx = null; c.close().catch(() => {}); } }, 1200);
     }
   }
   // Table music: one recorded loop per table, fetched the first time it's wanted. Each file has a spare second
@@ -65,9 +83,11 @@ const Sound = (() => {
       if (fetching === n) fetching = ''; if (!buf) return; if (n !== (on ? want : '') || c !== ctx || tune) return band();
     }
     const src = c.createBufferSource(), vol = c.createGain(); src.buffer = buf; src.loop = true; src.loopStart = .5; src.loopEnd = .5 + LOOP[n];
-    vol.gain.setValueAtTime(0, c.currentTime); vol.gain.linearRampToValueAtTime(.3, c.currentTime + 1.5); src.connect(vol); vol.connect(bed); src.start(0, .5); tune = { n, c, src, vol };
+    // start from the time of day, so phones in the same room play roughly in step
+    vol.gain.setValueAtTime(0, c.currentTime); vol.gain.linearRampToValueAtTime(.3, c.currentTime + 1.5); src.connect(vol); vol.connect(bed); src.start(0, .5 + Date.now() / 1000 % LOOP[n]); tune = { n, c, src, vol };
   }
   const duck = sec => { if (!tune) return; const g = bed.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(.2, t, .05); g.setTargetAtTime(1, t + sec, .6); };
+  try { if (navigator.audioSession && navigator.audioSession.addEventListener) navigator.audioSession.addEventListener('statechange', () => { if (navigator.audioSession.state === 'interrupted' && ctx) dead = 'bad'; }); } catch (e) {}
   const ready = () => on && ctx && ctx.state === 'running';
   function play(buf, when, gain, rate, cutoff, pan) {
     const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rate || 1; g.gain.value = gain;
@@ -97,14 +117,15 @@ const Sound = (() => {
   const note = (f, when, gain) => play(strings[f] || (strings[f] = pluck(f)), when, gain, 1, 5200, rnd(-.3, .3));
   const strum = (fs, when, gain, up) => (up ? [...fs].reverse() : fs).forEach((f, i) => note(f, when + i * .017, gain));
   const safe = fn => (...a) => {
-    const go = () => { if (ready()) try { fn(...a); } catch (e) {} };
+    const go = () => { if (ready()) try { fn(...a); if (Date.now() - lastListen > 1500) { lastListen = Date.now(); listen(); } } catch (e) { dead = 'bad'; } };
     if (ready() || !on || !ctx) return go();
     const c = ctx, t = Date.now(); c.resume().then(() => { if (ctx === c && Date.now() - t < 400) go(); }).catch(() => {}); // still waking up: play it a moment late, not never
   };
-  for (const e of ['touchend', 'click', 'keydown']) document.addEventListener(e, () => { if (on && (!ctx || ctx.state !== 'running')) init(); }, true); // any touch wakes the sound
-  document.addEventListener('visibilitychange', () => { if (document.hidden && tune) ctx.suspend().catch(() => {}); if (!document.hidden && on && ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); });
+  for (const e of ['touchend', 'click', 'keydown']) document.addEventListener(e, () => { if (on && (!ctx || ctx.state !== 'running' || dead || frozen())) { if (!dead && ctx && ctx.state === 'running') dead = 'bad'; init(); } }, true); // any touch wakes the sound
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (ctx) dead = dead || 'away'; } /* start clean after any time away */ if (document.hidden && tune) ctx.suspend().catch(() => {}); if (!document.hidden && on && ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); });
   return {
-    init, set(v) { on = v; session(); band(); }, music(n) { n = LOOP[n] ? n : ''; if (n !== want) { want = n; band(); } }, playing: () => tune ? tune.n : '', cup(k) { cup = k; },
+    init, set(v) { if (v && !on && ctx) dead = dead || 'away'; on = v; if (v) { if (ctx) init(); } else { session(); band(); } }, // off and on again is a full restart
+    healthy: () => !!ctx && ctx.state === 'running' && !dead, music(n) { n = LOOP[n] ? n : ''; if (n !== want) { want = n; band(); } }, playing: () => tune ? tune.n : '', cup(k) { cup = k; },
     // dice colliding in the cup: force 0..1, n dice
     rattle: safe((force, n) => {
       thud(0, 210, 120, .06, .18 + force * .4); // low enough to feel in the hand

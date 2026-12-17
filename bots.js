@@ -3,12 +3,12 @@
 let rivals = store.get('rivals', ['accountant', 'liar', 'hothead']).filter(k => Brain.BOTS[k]), plan = { key: '' }, talked = 0;
 const botOf = id => Brain.BOTS[String(id).replace('bot-', '')];
 function chatter(id, kind, odds) { // a bit of table talk, never two at once
-  const o = botOf(id); if (!o || Date.now() - talked < 2600 || Math.random() > odds) return; talked = Date.now(); Sound.pop(); toast({ name: o.name, text: pick(o.say[kind]) });
+  const o = botOf(id); if (!o || Date.now() - talked < 2600 || Math.random() > odds) return; talked = Date.now(); Sound.pop(); $('#toasts').textContent = ''; toast({ name: o.name, text: pick(o.say[kind]) });
 }
 $('#versus').onclick = () => {
   Sound.init(); Sound.tap(); const s = $('#sheet'); s.classList.remove('high', 'look');
-  s.innerHTML = `<div class="pane" role="dialog" aria-modal="true" aria-label="Play the bots"><div class="top"><h2>Who’s at the table?</h2><button class="icon" data-a="close" aria-label="Close">${svg('x')}</button></div><p class="dim">They only see their own dice, same as you.</p>
-    ${Object.keys(Brain.BOTS).map(k => { const o = Brain.BOTS[k]; return `<button class="rival" role="checkbox" data-rival="${k}">${Looks.art(o.cup, '')}<span>${o.name}<small>${o.about}</small></span></button>`; }).join('')}<button class="btn main" id="sitdown" style="width:100%;margin-top:14px"></button></div>`;
+  s.innerHTML = `<div class="pane" role="dialog" aria-modal="true" aria-label="Play the bots"><div class="top"><h2>Who’s at the table?</h2><button class="icon" data-a="close" aria-label="Close">${svg('x')}</button></div><p class="dim">Fair dice for everyone. Bots can’t see yours, and they play to type.</p>
+    ${Object.keys(Brain.BOTS).map(k => { const o = Brain.BOTS[k]; return `<button class="rival" role="checkbox" data-rival="${k}">${Looks.art(o.cup, '')}<span>${o.name}<i>${o.level}</i><small>${o.about}</small></span></button>`; }).join('')}<button class="btn main" id="sitdown" style="width:100%;margin-top:14px"></button></div>`;
   const draw = () => { s.querySelectorAll('.rival').forEach(b => b.setAttribute('aria-checked', rivals.includes(b.dataset.rival))); const n = rivals.length; $('#sitdown').disabled = !n; $('#sitdown').textContent = n ? n === 1 ? `Play ${Brain.BOTS[rivals[0]].name}` : `Play all ${n}` : 'Pick at least one'; };
   s.querySelectorAll('.rival').forEach(b => { b.onclick = () => { const k = b.dataset.rival; rivals = rivals.includes(k) ? rivals.filter(x => x !== k) : [...rivals, k]; store.set('rivals', rivals); Sound.tap(); draw(); }; });
   $('#sitdown').onclick = e => {
@@ -54,6 +54,6 @@ function botsTurn() {
   const h = holdUp(), v = verdict(g); if (!v || !h.full) return;
   if (!plan.said) { plan.said = true; const lb = lastBid(), other = v.loser === lb.i ? t.by : P[lb.i].id; Math.random() < .5 ? chatter(P[v.loser].id, 'lose', .6) : chatter(other, 'gloat', .4); }
   if (v.next === mine && !out) return; // you lost it, you start the next one
-  if (!plan.at) plan.at = Date.now() + h.left * 1000 + 700; if (!h.left && Date.now() >= plan.at) { plan.at = Infinity; Table.lose(v.loser); }
+  if (!h.left && tab === 'cup' && $('#sheet').hidden) Table.lose(v.loser);
 }
 setInterval(botsTurn, 120);
