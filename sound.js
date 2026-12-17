@@ -23,10 +23,13 @@ const Sound = (() => {
     for (let i = 0; i < N; i++) { last = .45 * last + .55 * (Math.random() * 2 - 1); ring[i] = last; }
     return buffer(1.9, t => { const q = (p + 1) % N, v = ring[p]; ring[p] = .4985 * (ring[p] + ring[q]); p = q; return v * Math.min(1, (1.9 - t) * 8); });
   }
+  // iPhone: 'playback' is heard even with the silent switch on. Muted in the app, step back so music keeps playing.
+  const session = () => { try { if (navigator.audioSession) navigator.audioSession.type = on ? 'playback' : 'ambient'; } catch (e) {} };
+  let stuck = 0;
   function init() {
+    session();
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-      try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
       ctx = new AC();
       const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = .002; comp.release.value = .12;
       out = ctx.createGain(); out.gain.value = .95; out.connect(comp); comp.connect(ctx.destination);
@@ -36,7 +39,10 @@ const Sound = (() => {
       clicks = Array.from({ length: 12 }, click);
       noise = buffer(1, () => Math.random() * 2 - 1);
     }
-    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    if (ctx.state !== 'running') {
+      const c = ctx; c.resume().catch(() => {}); clearTimeout(stuck); // after a lock or a call iPhones can leave sound dead: build it again on the next tap
+      stuck = setTimeout(() => { if (ctx === c && c.state !== 'running' && !document.hidden) { ctx = null; c.close().catch(() => {}); } }, 1200);
+    }
   }
   const ready = () => on && ctx && ctx.state === 'running';
   function play(buf, when, gain, rate, cutoff, pan) {
@@ -66,9 +72,15 @@ const Sound = (() => {
   const knock = (when, pitch, gain) => { thud(when, 420 * pitch, 190 * pitch, .11, gain); play(clicks[0], when, gain * .35, .55 * pitch, 1900); };
   const note = (f, when, gain) => play(strings[f] || (strings[f] = pluck(f)), when, gain, 1, 5200, rnd(-.3, .3));
   const strum = (fs, when, gain, up) => (up ? [...fs].reverse() : fs).forEach((f, i) => note(f, when + i * .017, gain));
-  const safe = fn => (...a) => { if (ready()) try { fn(...a); } catch (e) {} };
+  const safe = fn => (...a) => {
+    const go = () => { if (ready()) try { fn(...a); } catch (e) {} };
+    if (ready() || !on || !ctx) return go();
+    const c = ctx, t = Date.now(); c.resume().then(() => { if (ctx === c && Date.now() - t < 400) go(); }).catch(() => {}); // still waking up: play it a moment late, not never
+  };
+  for (const e of ['touchend', 'click', 'keydown']) document.addEventListener(e, () => { if (on && (!ctx || ctx.state !== 'running')) init(); }, true); // any touch wakes the sound
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && on && ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); });
   return {
-    init, set(v) { on = v; }, cup(k) { cup = k; },
+    init, set(v) { on = v; session(); }, cup(k) { cup = k; },
     // dice colliding in the cup: force 0..1, n dice
     rattle: safe((force, n) => {
       thud(0, 210, 120, .06, .18 + force * .4); // low enough to feel in the hand

@@ -119,13 +119,13 @@ const Table = (() => {
       if (moved) { seat.room = d.room; store.set('seat', seat); mine = null; }
       const old = T; T = d; store.set('table', T);
       if (T.kicked.includes(tag({ id: me.id, joined: seat.joined }))) return drop('You were removed from the table.');
-      if (moved) sendMe(); changed(old); if (seat && T.closed) put({ closed: false }); // someone shut it while this phone was asleep
+      if (moved) sendMe(); changed(old); if (seat && T.closed && !going) put({ closed: false }); // someone shut it while this phone was asleep
     } else if (sub.startsWith('p/') && d && d.id === sub.slice(2) && d.id !== me.id && typeof d.name === 'string') {
       const was = P[d.id]; if (was && was.ts >= d.ts) return; P[d.id] = d; d.name = d.name.slice(0, 16); d.seen = kept ? Math.min(Date.now(), d.ts) : Date.now(); // go by our own clock, theirs may be off
       if (seat) changed(T);
     }
   }
-  let lost = '';
+  let lost = '', going = false; // going: on the way out, so don’t reopen the table
   function drop(why) { const old = T; lost = why; seat = null; T = null; P = {}; mine = null; store.set('seat', null); store.set('table', null); Net.close(); changed(old); lost = ''; }
   const state = subscribed => { if (subscribed) { Net.send('hi', {}, false); if (seat) { sendT(); sendMe(); sentLog = 0; sendLog(); } } if (seat) changed(T); };
   const look = (code, making) => new Promise(done => { // is anyone at this table?
@@ -197,8 +197,9 @@ const Table = (() => {
       if (Object.keys(patch).length) put(patch);
     },
     async leave() {
+      going = true;
       this.remove(me.id); const last = here().length < 2; if (last) put({ closed: true }); sendMe({ left: true, dice: null });
-      await new Promise(r => setTimeout(r, 250)); drop('');
+      await new Promise(r => setTimeout(r, 250)); going = false; drop('');
     }
   };
 })();
