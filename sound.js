@@ -24,20 +24,26 @@ const Sound = (() => {
     return buffer(1.9, t => { const q = (p + 1) % N, v = ring[p]; ring[p] = .4985 * (ring[p] + ring[q]); p = q; return v * Math.min(1, (1.9 - t) * 8); });
   }
   // iPhone: 'playback' is heard even with the silent switch on. Muted in the app, step back so music keeps playing.
-  const session = () => { try { if (navigator.audioSession) navigator.audioSession.type = on ? 'playback' : 'ambient'; } catch (e) {} };
-  let stuck = 0;
+  // Only touch it when it really changes: setting it again, even to the same value, can make the sound stutter.
+  const session = () => { const want = on ? 'playback' : 'ambient'; if (mode === want) return; mode = want; try { if (navigator.audioSession) navigator.audioSession.type = want; } catch (e) {} };
+  let stuck = 0, mode = '';
   function init() {
     session();
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       ctx = new AC();
-      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = .002; comp.release.value = .12;
-      out = ctx.createGain(); out.gain.value = .95; out.connect(comp); comp.connect(ctx.destination);
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 12; comp.ratio.value = 8; comp.attack.value = .003; comp.release.value = .16;
+      // everything passes a soft ceiling, so loud moments round off instead of crackling
+      const soft = ctx.createWaveShaper(), curve = new Float32Array(2049), trim = ctx.createGain(); for (let i = 0; i < 2049; i++) curve[i] = .92 * Math.tanh((i / 1024 - 1) * 1.9) / Math.tanh(1.9);
+      soft.curve = curve; trim.gain.value = .5; out = ctx.createGain(); out.gain.value = .95; out.connect(comp); comp.connect(trim); trim.connect(soft); soft.connect(ctx.destination);
       // a little room around everything
       const room = ctx.createConvolver(), wet = ctx.createGain(); wet.gain.value = .2;
       room.buffer = buffer(.7, t => (Math.random() * 2 - 1) * Math.exp(-8.5 * t)); out.connect(room); room.connect(wet); wet.connect(comp);
       clicks = Array.from({ length: 12 }, click);
       noise = buffer(1, () => Math.random() * 2 - 1);
+      // tune the strings ahead of time, one per quiet moment, so a win never freezes the screen
+      const todo = [220, 329.6, 440, 659.3, 261.6, 311.1, 196, 246.9, 293.7, 392, 587.3, 174.6, 349.2, 523.3, 164.8, 415.3, 493.9, 277.2, 554.4, 880].filter(f => !strings[f]);
+      (function next() { const f = todo.shift(); if (!f || !ctx) return; strings[f] = strings[f] || pluck(f); setTimeout(next, 60); })();
     }
     if (ctx.state !== 'running') {
       const c = ctx; c.resume().catch(() => {}); clearTimeout(stuck); // after a lock or a call iPhones can leave sound dead: build it again on the next tap
@@ -99,6 +105,7 @@ const Sound = (() => {
     tap: safe(() => knock(0, 1.5, .4)),
     lose: safe(() => { knock(0, 1.1, .5); knock(.13, .75, .6); }),
     gone: safe(() => { knock(0, 1, .5); knock(.16, .76, .55); knock(.34, .52, .6); thud(.34, 90, 36, .7, .5); }),
+    nudge: safe(() => { knock(0, 1.4, .6); knock(.12, 1.4, .6); }),
     good: safe(() => { note(440, 0, .5); note(659.3, .09, .5); }),
     bad: safe(() => { knock(0, .8, .5); knock(.12, .8, .5); }),
     palifico: safe(() => { [220, 261.6, 329.6, 311.1, 329.6].forEach((f, i) => note(f, i * .14, .4)); thud(0, 80, 45, .6, .5); thud(.56, 80, 45, .8, .6); }),

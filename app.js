@@ -297,7 +297,8 @@ const tapSwitch = () => `<button class="switch box" role="switch" aria-checked="
   `<button class="switch box" role="switch" aria-checked="${!!Table.t.strict}" data-a="strict"><span>Strict faces<small>${Table.t.strict ? 'The face can never go down.' : 'Off: raise the number, pick any face.'}</small></span><i></i></button>`;
 const anyone = () => Table.t.anyone !== false;
 const mayCall = (g, i) => { const l = lastBid(); return !waiting().length && g.left[i] > 0 && (!Table.t.tap || (!!l && l.i !== i && (anyone() || turn(g) === i))); };
-// The cups stay up for 5 seconds before anyone can move on. After 30, anyone can, in case a phone has gone.
+// The cups stay up for 3 seconds before anyone can move on. After 15, anyone can, in case a phone has gone.
+const HOLD = 3000;
 let up = { rid: '', at: 0, full: 0 }, choice = null;
 function verdict(g) { // tapped bids only: did the bid hold, and who pays?
   const t = Table.t, l = lastBid(), c = t.players.findIndex(p => p.id === t.by); if (!t.tap || t.phase !== 'open' || !l || c < 0) return null;
@@ -309,9 +310,17 @@ function holdUp() {
   const t = Table.t, now = Date.now(); if (t.phase !== 'open') return { left: 0, any: true };
   if (up.rid !== t.rid) up = { rid: t.rid, at: now, full: 0 };
   const g = tableGame(), all = shown(); if (!up.full && viewed === t.rid && !t.players.some((p, k) => g.left[k] && !all[p.id])) up.full = now;
-  return { left: up.full ? Math.max(0, Math.ceil((5000 - (now - up.full)) / 1000)) : 5, full: !!up.full, any: now - up.at > 30000 };
+  return { left: up.full ? Math.max(0, Math.ceil((HOLD - (now - up.full)) / 1000)) : HOLD / 1000, full: !!up.full, any: now - up.at > 15000 };
 }
 setInterval(() => { if (Table.on && Table.t.phase === 'open' && tab === 'cup' && !shaking) drawCup(); }, 400);
+// Keep the game moving: a tap on the shoulder for whoever everyone is waiting for.
+let slow = { key: '', at: 0, n: 0 };
+setInterval(() => {
+  if (!Table.on || Table.t.phase !== 'roll' || document.hidden) return; const g = tableGame(), i = seatNo(); if (i < 0 || !g.left[i] || g.winner != null) return;
+  const w = waiting(), roll = w.length === 1 && w[0].id === Table.me.id, bid = Table.t.tap && !w.length && turn(g) === i, key = roll || bid ? Table.t.rid + roll + Table.t.bids.length : '';
+  if (key !== slow.key) slow = { key, at: Date.now(), n: 0 }; if (!key || shaking || peeking) return;
+  if (Date.now() - slow.at > [roll ? 4000 : 10000, 25000][slow.n]) { slow.n++; Sound.nudge(); buzz([40, 70, 40]); const c = $('#controls'); c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge'); }
+}, 500);
 // Perudo! Every phone stops on this screen; the only way on is to see the dice.
 let viewed = Table.on && Table.t.phase === 'open' ? Table.t.rid : '', callTimer = 0, lastHand = null;
 function drawCall() {
@@ -321,7 +330,7 @@ function drawCall() {
   const by = t.players.find(p => p.id === t.by), l = t.tap ? lastBid() : null, me = t.by === Table.me.id;
   const n = by && (me ? Table.me : Table.note(by.id)) || {};
   el.innerHTML = `<div>${Looks.art(n.cup, n.mark, 'callcup', !!by && isKing(by))}<p class="who-called">${me ? 'You called' : by ? esc(by.name) + ' called' : 'Someone called'}</p><p class="shout">Perudo!</p>${l ? `<p class="on-bid">on ${t.players[l.i].id === Table.me.id ? 'your bid' : esc(t.players[l.i].name) + '’s bid'}</p>${pluralDie(l.q, l.f)}` : ''}</div><button class="btn main">See the dice</button>`;
-  feel(el.querySelector('.btn')); $('#sheet').hidden = true; el.hidden = false; clearTimeout(callTimer); callTimer = setTimeout(seeDice, 4000); // opens by itself so nobody misses the count
+  feel(el.querySelector('.btn')); $('#sheet').hidden = true; el.hidden = false; clearTimeout(callTimer); callTimer = setTimeout(seeDice, 2500); // opens by itself so nobody misses the count
 }
 function seeDice() {
   clearTimeout(callTimer); callTimer = 0; if (!Table.on || Table.t.phase !== 'open' || viewed === Table.t.rid) return drawCall();
