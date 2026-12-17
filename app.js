@@ -79,13 +79,15 @@ function remark() {
   if (n >= 4 && best === 1 && !c[1]) return pick(['Absolute rubbish.', 'Bluffing it was, then.']);
   return pick(['Cups up!', 'The truth comes out.', 'Count them up.']);
 }
+let drawnDice = '';
 function drawCup() {
   const p = cup.phase, out = cup.n === 0;
   $('#style').hidden = p !== 'ready' || shaking || (Table.on && ['open', 'pick'].includes(Table.t.phase));
   stage.classList.toggle('open', p === 'open' && !(Table.on && Table.t.phase === 'open' && viewed !== Table.t.rid)); stage.classList.toggle('peek', peeking);
   stage.classList.toggle('shaking', shaking); stage.classList.toggle('idle', p === 'ready' && !shaking && !out);
   $('#cup').classList.toggle('reveal', Table.on && ['open', 'pick'].includes(Table.t.phase));
-  $('#dice').innerHTML = p === 'ready' ? '' : cup.dice.map((d, i) => `<g transform="translate(${d.x} ${d.y}) rotate(${d.r})"><image class="die" style="animation-delay:${.1 + i * .07}s" href="art/d${d.f}${d.v}.webp" x="-92" y="-92" width="184" height="184"/></g>`).join('');
+  const dice = p === 'ready' ? '' : cup.dice.map((d, i) => `<g transform="translate(${d.x} ${d.y}) rotate(${d.r})"><image class="die" style="animation-delay:${.1 + i * .07}s" href="art/d${d.f}${d.v}.webp" x="-92" y="-92" width="184" height="184"/></g>`).join('');
+  if (dice !== drawnDice) $('#dice').innerHTML = drawnDice = dice; // redrawing would make the dice drop again
   $('#dice').setAttribute('aria-label', p === 'open' || peeking ? cup.dice.map(d => d.f).join(', ') : '');
   $('#cupimg').setAttribute('aria-label', 'Dice cup');
   if (Table.on) return drawTableCup();
