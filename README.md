@@ -22,6 +22,7 @@ Play: https://davidart89.github.io/perudo/ (open it on a phone and follow the st
 - **Wins** are counted from the past games each phone knows about, for this room, for solo bots or for unlinked games.
 - **A missing phone**: when the game is waiting for one, the Cup tab offers “Play on without” them.
 - The foot of the **Rules** tab shows the version and whether the sound has had to restart, and why.
+- **House rules**: ones are wild and nobody bids on them. Every bid needs more dice than the last one, with any face (“Strict faces” forbids the face going down). The app checks each bid on the phone that places it and again on the table itself, so an out-of-date phone or a slow bot can’t slip one in. Palifico: after someone drops to one die (with three or more left), ones aren’t wild and the face is locked for a round, and the app shows that all round.
 - `node test.js` checks the bidding and scoring rules.
 - To release a change, bump `VERSION` in `sw.js` and push. Open apps check for it and refresh themselves at a quiet moment, never mid-game.
 

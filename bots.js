@@ -54,7 +54,7 @@ function botsTurn() {
       }
       const o = botOf(P[seat].id); if (!o) { plan = { key }; return; } // your turn
       const d = Brain.decide(see(seat), o, Math.random), ms = (1100 + Math.random() * 1300 + (d.close ? 900 : 0)) * o.pace * quick; // close calls take a little longer
-      return after(key, ms, d.call ? () => Table.botCalls(P[seat].id) : () => { Table.bid(seat, d.bid.q, d.bid.f); chatter(P[seat].id, 'bid', last ? .22 : .12); });
+      return after(key, ms, d.call ? () => Table.botCalls(P[seat].id) : () => { if (Table.bid(seat, d.bid.q, d.bid.f)) chatter(P[seat].id, 'bid', last ? .22 : .12); else plan = { key: '' }; }); // refused: the table moved on, think again
     }
     if (plan.act && Date.now() >= plan.at && (linked || !peeking)) { const act = plan.act; plan.act = null; act(); }
     return;

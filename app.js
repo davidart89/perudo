@@ -439,7 +439,7 @@ function drawTableCup() {
   else if (t.phase === 'open' || t.phase === 'pick') {
     const all = shown(), miss = P.filter((p, k) => g.left[k] && !all[p.id]).map(p => p.name), c = [0, 0, 0, 0, 0, 0, 0]; Object.values(all).flat().forEach(f => c[f]++);
     const by = P.find(p => p.id === t.by);
-    say = t.phase === 'pick' ? 'Who lost the die?' : `${by ? esc(by.name) + ' called Perudo' : 'Perudo!'}<small>${miss.length ? 'Waiting for dice from ' + esc(list(miss)) : verdict(g) ? `${name(lastBid().i)} bid ${Rules.say(lastBid().q, lastBid().f)}. There ${verdict(g).n === 1 ? 'is' : 'are'} ${verdict(g).n || 'none'}.` : g.palifico ? 'Palifico, so ones aren’t wild.' : 'Totals include the ones.'}</small>`;
+    say = t.phase === 'pick' ? 'Who lost the die?' : `${by ? esc(by.name) + ' called Perudo' : 'Perudo!'}<small>${miss.length ? 'Waiting for dice from ' + esc(list(miss)) : verdict(g) ? `${name(lastBid().i)} bid ${Rules.say(lastBid().q, lastBid().f)}. There ${verdict(g).n === 1 ? 'is' : 'are'} ${verdict(g).n || 'none'}.${g.palifico ? ' Palifico, so ones don’t count.' : ''}` : g.palifico ? 'Palifico, so ones aren’t wild.' : 'Totals include the ones.'}</small>`;
     const h = holdUp(), v = verdict(g), l = t.tap ? lastBid() : null, grid = t.phase === 'pick' || (h.any && !v);
     if (t.phase === 'open' && h.full) lastHand = { n: t.n, pal: g.palifico, text: $('#say small') && v ? `${name(lastBid().i)} bid ${Rules.say(lastBid().q, lastBid().f)}. There ${v.n === 1 ? 'was' : 'were'} ${v.n || 'none'}.` : '', rows: P.map(p => [p.name, all[p.id]]).filter(x => x[1]) };
     b = (t.phase === 'pick' && t.undone ? backTo('redo', 'Never mind, go back') : '') + (t.phase === 'open' ? `<div class="totals">${[1, 2, 3, 4, 5, 6].map(f => `<div class="${l && l.f === f ? 'on' : ''}" aria-label="${c[f] + (f > 1 && !g.palifico ? c[1] : 0)} ${Rules.NAMES[f]}"><b>${c[f] + (f > 1 && !g.palifico ? c[1] : 0)}</b><img src="${myDie(f)}" alt=""></div>`).join('')}</div>` + (v ? `<p class="ask big">${v.loser === i ? 'You lose a die' : name(v.loser) + ' loses a die'}</p>` : grid ? '<p class="ask">Tap whoever lost a die</p>' : '') : '') +
@@ -463,7 +463,8 @@ function drawTableCup() {
   drawn = { say, b };
 }
 let drawn = {};
-const bidLine = g => { const l = Table.t.tap && Table.t.phase === 'roll' && lastBid(); return l ? pluralDie(l.q, l.f) : ''; };
+const palTag = g => g.palifico ? '<b class="paltag">Palifico: ones aren’t wild, face locked</b>' : '';
+const bidLine = g => { const l = Table.t.tap && Table.t.phase === 'roll' && lastBid(); return l ? palTag(g) + pluralDie(l.q, l.f) : ''; };
 function openButtons(g, i, h, v) {
   const t = Table.t, faces = '<button class="btn" data-a="faces">Everyone’s dice</button>', wait = l => `<button class="btn" disabled>${l}</button>`; let main;
   if (!h.full) main = wait('Counting…');
@@ -477,7 +478,7 @@ function bidPicker(g, peekB) {
   const l = lastBid(), o = bidRules(g); if (!choice) choice = Rules.suggest(l, o);
   if (!choice) return peekB + '<p class="ask">Nothing higher is possible. Call it!</p>';
   const r = Rules.canBid(l, choice, o);
-  return `<div class="picker"><div class="step"><button data-a="q" data-d="-1" aria-label="Fewer dice" ${choice.q <= 1 ? 'disabled' : ''}>−</button><b>${choice.q}</b><button data-a="q" data-d="1" aria-label="More dice" ${choice.q >= g.total ? 'disabled' : ''}>+</button></div><div class="dfaces">${[1, 2, 3, 4, 5, 6].map(f => `<button data-a="f" data-f="${f}" aria-pressed="${choice.f === f}" aria-label="${Rules.NAMES[f]}"><img src="${myDie(f)}" alt=""></button>`).join('')}</div></div>${r.ok ? '' : `<p class="ask">${r.why}</p>`}
+  return `<div class="picker"><div class="step"><button data-a="q" data-d="-1" aria-label="Fewer dice" ${choice.q <= 1 ? 'disabled' : ''}>−</button><b>${choice.q}</b><button data-a="q" data-d="1" aria-label="More dice" ${choice.q >= g.total ? 'disabled' : ''}>+</button></div><div class="dfaces">${[2, 3, 4, 5, 6].map(f => `<button data-a="f" data-f="${f}" aria-pressed="${choice.f === f}" aria-label="${Rules.NAMES[f]}"><img src="${myDie(f)}" alt=""></button>`).join('')}</div></div>${r.ok ? '' : `<p class="ask">${r.why}</p>`}
     <div class="row">${peekB}<button class="btn main" data-a="bid" data-rid="${Table.t.rid}" data-n="${Table.t.bids.length}" ${r.ok ? '' : 'disabled'}>Bid ${Rules.say(choice.q, choice.f)}</button></div>`;
 }
 let drawnScore = '';
@@ -509,7 +510,7 @@ function tableAction(a, b) {
   if (a === 'lose') { if (b.dataset.rid === t.rid) Table.lose(+b.dataset.i); return; }
   if (a === 'bid') {
     const g = tableGame(), i = seatNo(); if (b.dataset.rid !== t.rid || +b.dataset.n !== t.bids.length || t.phase !== 'roll' || turn(g) !== i || waiting().length || !choice || !Rules.canBid(lastBid(), choice, bidRules(g)).ok) return;
-    const c = choice; choice = null; return Table.bid(i, c.q, c.f);
+    const c = choice; choice = null; if (!Table.bid(i, c.q, c.f)) { Sound.bad(); drawCup(); } return;
   }
   if (a === 'undo') return Table.undo();
   if (a === 'redo') return Table.redo();
@@ -611,28 +612,26 @@ let version = '', strict = store.get('strict', false), bidPal = false, A = { q: 
 const isStrict = () => Table.on ? !!Table.t.strict : strict;
 function drawRules() {
   const strict = isStrict();
-  const bid = (k, v, l) => `<div class="bid" role="group" aria-label="${l}"><span class="dim" style="width:100%">${l}</span><div class="step"><button data-k="${k}" data-d="-1" aria-label="Fewer" ${v.q <= 1 ? 'disabled' : ''}>−</button><b>${v.q}</b><button data-k="${k}" data-d="1" aria-label="More" ${v.q >= 40 ? 'disabled' : ''}>+</button></div><div class="faces">${[1, 2, 3, 4, 5, 6].map(f => `<button data-k="${k}" data-f="${f}" aria-pressed="${v.f === f}" aria-label="${Rules.NAMES[f]}">${f}</button>`).join('')}</div></div>`;
+  const bid = (k, v, l) => `<div class="bid" role="group" aria-label="${l}"><span class="dim" style="width:100%">${l}</span><div class="step"><button data-k="${k}" data-d="-1" aria-label="Fewer" ${v.q <= 1 ? 'disabled' : ''}>−</button><b>${v.q}</b><button data-k="${k}" data-d="1" aria-label="More" ${v.q >= 40 ? 'disabled' : ''}>+</button></div><div class="faces">${[2, 3, 4, 5, 6].map(f => `<button data-k="${k}" data-f="${f}" aria-pressed="${v.f === f}" aria-label="${Rules.NAMES[f]}">${f}</button>`).join('')}</div></div>`;
   const r = Rules.checkBid(A, B, { strict, palifico: bidPal });
   const sw = (a, on, t, s) => `<button class="switch" role="switch" aria-checked="${on}" data-a="${a}"><span>${t}<small>${s}</small></span><i></i></button>`;
   $('#rules').innerHTML = `
   <div class="card"><h2>Is that bid legal?</h2>${bid('A', A, 'Last bid')}${bid('B', B, 'New bid')}
     <div class="verdict ${r.ok ? '' : 'no'}" aria-live="polite"><b>${Rules.say(A.q, A.f)} → ${Rules.say(B.q, B.f)}: ${r.ok ? 'legal' : 'not legal'}</b>${r.why}</div>
     <div style="margin-top:12px">${sw('pal', bidPal, 'Palifico round', 'Ones aren’t wild and the face is locked.')}</div></div>
-  <div class="card">${sw('strict', strict, Table.on ? 'Strict faces at this table' : 'Strict faces', strict ? 'On: the face can never go down, except to or from ones.' : 'Off, our house rule: raise the number of dice and you can switch to any face.')}</div>
+  <div class="card">${sw('strict', strict, Table.on ? 'Strict faces at this table' : 'Strict faces', strict ? 'On: the face can never go down.' : 'Off, our house rule: raise the number of dice and you can switch to any face.')}</div>
   <div class="card"><h2>How to play</h2><ul>
     <li>Everyone starts with five dice. Shake, slam, and peek at your own.</li>
-    <li>Bid on how many dice of one face there are <b>under all the cups</b>, like “six fours”. Ones are wild, so they count as any face.</li>
+    <li>Bid on how many dice of one face there are <b>under all the cups</b>, like “six fours”. Ones are wild, so they count as any face, and nobody bids on them.</li>
     <li>Going round the table, raise the bid or call <b>Perudo</b> if you don’t believe it. By default anyone but the bidder can call it at any time; with “Bid in the app” on, a switch limits it to the next player.</li>
     <li>On Perudo, all cups lift. If there are at least as many as the bid, the doubter loses a die. If there are fewer, the bidder does.</li>
     <li>Whoever lost the die starts the next round. If that knocked them out, the next player round starts.</li>
     <li>Last one with dice wins.</li></ul></div>
   <div class="card"><h2>Raising a bid</h2><ul>
-    <li><b>More dice:</b> ${strict ? 'same face or higher. Three fours → four fives.' : 'any face you like. Three fours → four threes is fine.'}</li>
-    <li><b>Same number of dice:</b> the face must go up. Three fours → three fives.</li>
-    <li><b>Switching to ones:</b> halve the number and round up. Five fours → three ones.</li>
-    <li><b>Switching back from ones:</b> double it and add one. Three ones → seven of anything.</li>
-    <li>You can’t open a round on ones, unless it’s palifico.</li></ul></div>
-  <div class="card"><h2>Palifico</h2><p>The first time someone drops to one die, the next round is palifico. They start and choose the face. Nobody can change it, only raise the number, and ones aren’t wild. Skip it when only two players are left.</p></div>
+    <li><b>Every bid needs more dice</b> than the last one. Three fours → three fives is not allowed.</li>
+    <li><b>Face:</b> ${strict ? 'same or higher. Three fours → four fives.' : 'any face you like. Three fours → four threes is fine.'}</li>
+    <li><b>Ones:</b> wild, so nobody bids on them.</li></ul></div>
+  <div class="card"><h2>Palifico</h2><p>The first time someone drops to one die, the next round is palifico. They start and choose the face. Nobody can change it, only raise the number, and ones aren’t wild. The app shows it all round. Skip it when only two players are left.</p></div>
   <p class="dim center" style="font-size:13px;padding:4px 10px;-webkit-user-select:text;user-select:text">Music by Kevin MacLeod (incompetech.com), shortened to loop: Bossa Antigua, Backbay Lounge, Cool Vibes, Fiddles McGinty, Tiki Bar Mixer. Licensed under Creative Commons: By Attribution 4.0, creativecommons.org/licenses/by/4.0</p>
   <p class="dim center" id="about" style="font-size:13px;padding:4px 10px"></p>`;
   const about = v => { const el = $('#about'); if (el) el.textContent = `${v ? `Poesdo version ${v}. ` : ''}${Sound.repairs()}`; }; about(version);

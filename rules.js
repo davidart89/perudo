@@ -5,20 +5,9 @@
   // cur / next: {q: number of dice, f: face 1-6}; opts: {strict, palifico}
   function checkBid(cur, next, opts) {
     const o = opts || {}, no = why => ({ ok: false, why }), yes = why => ({ ok: true, why });
-    if (o.palifico) {
-      if (next.f !== cur.f) return no('It’s a palifico round, so the face stays on ' + NAMES[cur.f] + '.');
-      return next.q > cur.q ? yes('More dice, same face.') : no('You need at least ' + say(cur.q + 1, cur.f) + '.');
-    }
-    if (cur.f !== 1 && next.f === 1) {
-      const m = Math.ceil(cur.q / 2);
-      return next.q >= m ? yes('Switching to ones takes at least half, rounded up: ' + m + '.') : no('Switching to ones takes at least ' + say(m, 1) + '.');
-    }
-    if (cur.f === 1 && next.f !== 1) {
-      const m = cur.q * 2 + 1;
-      return next.q >= m ? yes('Coming off ones takes double plus one: ' + m + '.') : no('Coming off ones takes at least ' + say(m, next.f) + '.');
-    }
-    if (next.q < cur.q) return no('You can’t bid fewer dice.');
-    if (next.q === cur.q) return next.f > cur.f ? yes('Same number of dice, higher face.') : no('With the same number of dice, the face has to go up.');
+    if (next.f === 1) return no('Ones are wild, so nobody bids on them.'); // house rule
+    if (next.q <= cur.q) return no('Every bid needs more dice than the last: at least ' + (cur.q + 1) + '.'); // house rule: the number always goes up
+    if (o.palifico) return next.f === cur.f ? yes('More dice, same face.') : no('It’s a palifico round, so the face stays on ' + NAMES[cur.f] + '.');
     if (o.strict && next.f < cur.f) return no('The strict rule is on, so the face can’t go down.');
     return yes(next.f === cur.f ? 'More dice, same face.' : 'More dice, so you can switch face.');
   }
@@ -26,13 +15,13 @@
   function canBid(last, next, o) {
     if (next.q > o.total) return { ok: false, why: 'There are only ' + o.total + ' dice in play.' };
     if (last) return checkBid(last, next, o);
-    return next.f === 1 && !o.palifico ? { ok: false, why: 'You can\u2019t open on ones.' } : { ok: true, why: '' };
+    return next.f === 1 ? { ok: false, why: 'Ones are wild, so nobody bids on them.' } : { ok: true, why: '' };
   }
   // The smallest sensible raise to offer first, or null if nothing higher is possible.
   function suggest(last, o) {
     if (!last) return { q: Math.max(1, Math.round(o.total / 4)), f: 2 };
     const tries = [{ q: last.q + 1, f: last.f }];
-    for (let q = 1; q <= o.total; q++) for (let f = 2; f <= 7; f++) tries.push({ q, f: f === 7 ? 1 : f });
+    for (let q = 1; q <= o.total; q++) for (let f = 2; f <= 6; f++) tries.push({ q, f });
     return tries.find(b => canBid(last, b, o).ok) || null;
   }
   const count = (dice, f, palifico) => dice.filter(d => d === f || (d === 1 && !palifico)).length;

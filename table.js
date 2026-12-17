@@ -233,7 +233,11 @@ const Table = (() => {
     dealIn() { if (T.phase === 'roll' && !T.ev.length && !T.bids.length && T.players.length < 8 && !T.players.some(p => p.id === me.id)) put({ players: unique([...T.players, { id: me.id, name: me.name }]) }); },
     deal() { const h = here(), people = h.filter(p => !isBot(p.id)).slice(0, 8), spare = h.filter(p => isBot(p.id)).slice(0, 8 - people.length), ps = unique(h.filter(p => people.includes(p) || spare.includes(p)).map(p => ({ id: p.id, name: p.name }))); round({ game: Date.now(), players: ps, ev: [], first: rand(ps.length) }); },
     set(patch) { put(patch); },
-    bid(i, q, f) { if (T.phase === 'roll') put({ bids: [...T.bids, { i, q, f }] }); },
+    bid(i, q, f) { // the last word: only the player whose turn it is, and only a bid that beats the one before it on this table
+      if (T.phase !== 'roll') return false; const g = Rules.gameState(T.players, T.ev.flat()), last = T.bids[T.bids.length - 1] || null, now = last ? Rules.nextAlive(g.left, last.i) : g.starter == null ? T.first : g.starter;
+      if (i !== now || !g.left[i] || !Rules.canBid(last, { q, f }, { strict: !!T.strict, palifico: g.palifico, total: g.total }).ok) return false;
+      put({ bids: [...T.bids, { i, q, f }] }); return true;
+    },
     rolled(rid) { sendMe({ rid, rolled: true, dice: null }); },
     show(rid, dice) { sendMe({ rid, rolled: true, dice }); },
     dudo() { if (T.phase === 'roll') put({ phase: 'open', by: me.id }); },

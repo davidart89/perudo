@@ -31,8 +31,8 @@
     const total = v.left.reduce((a, n) => a + n, 0), last = v.bids[v.bids.length - 1] || null, rules = { strict: v.strict, palifico: v.palifico, total }, shake = () => (rnd() + rnd() - 1) * o.noise;
     const pLast = last ? truth(v, o, last) : 1, call = last ? .7 * (1 - pLast) - pLast + o.doubt + shake() : -9;
     if (!v.turn) return { call: !!last && last.i !== v.me && pLast < .16 + o.butt * .3 && rnd() < o.butt, close: false };
-    let best = null, score = -99; const top = last ? Math.min(total, last.f === 1 ? last.q * 2 + 2 : last.q + 2) : Math.min(total, Math.ceil(total / 2) + 1);
-    for (let q = 1; q <= top; q++) for (let f = 1; f <= 6; f++) {
+    let best = null, score = -99; const top = last ? Math.min(total, last.q + 2) : Math.min(total, Math.ceil(total / 2) + 1);
+    for (let q = 1; q <= top; q++) for (let f = 2; f <= 6; f++) { // nobody bids on ones
       const b = { q, f }; if (!R.canBid(last, b, rules).ok) continue;
       const pT = truth(v, o, b), p = v.palifico || f === 1 ? 1 / 6 : 1 / 3, c = Math.min(.95, Math.max(.04, 1 - smooth(total, p, q - .4))); // c: how likely someone is to call it
       let s = c * pT * .5 - c * (1 - pT) * o.fear - .05 + shake();
