@@ -76,6 +76,8 @@ const Table = (() => {
   if (!T || T.ver !== 4 || Date.now() - T.ts > LIFE) { seat = null; T = null; store.set('seat', null); store.set('table', null); } // last night's table is over
   const local = () => !!seat && !!seat.local; // a game against the bots: same table, nothing sent anywhere
   if (local()) P = store.get('bots', {}) || {};
+  else if (seat) { const c = store.get('crew', null); if (c && c.room === T.room && T.keeper === me.id) P = c.notes; } // this phone was playing the bots
+  const isBot = id => String(id).startsWith('bot-');
   const fresh = t => t && !t.closed && Date.now() - t.ts < LIFE;
   // Which copy of the table wins? Later round first, then a Perudo call beats a raise made at the same moment.
   const called = t => t.phase === 'open' ? 1 : 0;
@@ -89,7 +91,7 @@ const Table = (() => {
   };
   const sendT = () => T && !local() && Net.send('table', T, true);
   function sendMe(extra) {
-    if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name || 'Guest', cup: me.cup, mark: me.mark, bones: me.bones, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
+    if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name || 'Guest', cup: me.cup, mark: me.mark, bones: me.bones, bots: 1, dim: document.hidden ? 1 : 0, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
     P[me.id] = mine; if (!local()) Net.send('p/' + me.id, mine, true);
   }
   function put(patch) { // change the shared table and tell everyone
@@ -98,6 +100,21 @@ const Table = (() => {
   }
   const round = patch => put(Object.assign({ phase: 'roll', rid: uid(), n: T.n + 1, bids: [], by: null, undone: null }, patch)); // every new round gets a fresh id
   const tag = p => p.id + ':' + p.joined; // removing someone only removes that visit, so they can come back
+  // Bots at a table with friends. T.bots says who is seated, T.keeper which phone plays them. To everyone else a bot is just
+  // another player's note. Its dice stay on the keeper's phone until a call, so if another phone takes over it has to roll again.
+  const crewed = () => !!(T && T.bots && T.bots.length), seatOf = p => ((T && T.bots) || []).some(b => 'bot-' + b.k === p.id && b.j === p.joined);
+  const sendBot = p => { p.ts = Math.max(Date.now(), (p.ts || 0) + 1); p.seen = Date.now(); Net.send('p/' + p.id, Object.assign({}, p, { hand: undefined, seen: undefined }), true); };
+  const saveCrew = () => store.set('crew', { room: T.room, notes: Object.fromEntries(Object.entries(P).filter(([id]) => isBot(id))) });
+  let crewKey = '';
+  function crew() { // the keeper speaks for the bots
+    if (!seat || !T || local() || T.keeper !== me.id) return; crewKey = T.room + JSON.stringify(T.bots || []);
+    for (const b of T.bots || []) {
+      const o = Brain.BOTS[b.k], id = 'bot-' + b.k, was = P[id]; if (!o) continue;
+      P[id] = Object.assign(was && was.room === T.room && was.joined === b.j ? was : { ts: was ? was.ts : 0 }, { id, name: o.name, cup: o.cup, bones: o.bones, mark: o.mark, room: T.room, joined: b.j, left: false }); sendBot(P[id]);
+    }
+    for (const p of Object.values(P)) if (isBot(p.id) && p.room === T.room && !p.left && !seatOf(p)) { p.left = true; sendBot(p); }
+    saveCrew();
+  }
   // Past games travel too, so a phone that missed a night catches up from the others.
   let logs = { get: () => [], put: () => false }, sentLog = 0, early = null;
   let logDue = 0;
@@ -112,7 +129,7 @@ const Table = (() => {
   let heard = new Set(), onSay = () => {}, said = 0;
   function seated() { const d = early; early = null; sentLog = 0; if (d) readLog(d); Net.send('hi', {}, false); sendLog(); changed(T); }
   function note(sub, d, kept) {
-    if (sub === 'hi') { if (seat) { sendT(); sendMe(); sendLog(); } return; }
+    if (sub === 'hi') { if (seat) { sendT(); sendMe(); crew(); sendLog(); } return; }
     if (sub === 'log') return readLog(d);
     if (sub === 'say') { // banter: arrives once per relay, so keep the first copy; never stored by the relays
       if (!seat || !T || !d || d.room !== T.room || d.id === me.id || typeof d.text !== 'string' || typeof d.k !== 'string' || heard.has(d.k)) return; heard.add(d.k); if (heard.size > 300) heard = new Set([...heard].slice(-100));
@@ -128,13 +145,15 @@ const Table = (() => {
       if (T.kicked.includes(tag({ id: me.id, joined: seat.joined }))) return drop('You were removed from the table.');
       if (moved) sendMe(); changed(old); if (seat && T.closed && !going) put({ closed: false }); // someone shut it while this phone was asleep
     } else if (sub.startsWith('p/') && d && d.id === sub.slice(2) && d.id !== me.id && typeof d.name === 'string') {
-      const was = P[d.id]; if (was && was.ts >= d.ts) return; P[d.id] = d; d.name = d.name.slice(0, 16); d.seen = kept ? Math.min(Date.now(), d.ts) : Date.now(); // go by our own clock, theirs may be off
+      const was = P[d.id]; if (was && was.ts >= d.ts) return;
+      if (isBot(d.id) && seat && T && T.keeper === me.id && was && was.joined === d.joined) { was.ts = d.ts; return sendBot(was); } // the last keeper hasn't heard yet
+      P[d.id] = d; d.dimAt = d.dim ? (was && was.dimAt) || Date.now() : 0; d.name = d.name.slice(0, 16); d.seen = kept ? Math.min(Date.now(), d.ts) : Date.now(); // go by our own clock, theirs may be off
       if (seat) changed(T);
     }
   }
   let lost = '', going = false; // going: on the way out, so don’t reopen the table
   function drop(why) { const old = T; lost = why; seat = null; T = null; P = {}; mine = null; store.set('seat', null); store.set('table', null); Net.close(); changed(old); lost = ''; }
-  const state = subscribed => { if (subscribed) { Net.send('hi', {}, false); if (seat) { sendT(); sendMe(); sentLog = 0; sendLog(); } } if (seat) changed(T); };
+  const state = subscribed => { if (subscribed) { Net.send('hi', {}, false); if (seat) { sendT(); sendMe(); crew(); sentLog = 0; sendLog(); } } if (seat) changed(T); };
   const look = (code, making) => new Promise(done => { // is anyone at this table?
     T = null; P = {}; early = null; let t, since = 0; const began = Date.now(); const ask = setInterval(() => { // keep asking, in case a relay is slow
       if (!since && Date.now() - began > (navigator.onLine === false ? 1500 : 11000)) return end('offline');
@@ -146,9 +165,9 @@ const Table = (() => {
     Net.open(code, note, s => { if (s) { since = since || Date.now(); Net.send('hi', {}, false); } if (seat) state(s); }).catch(() => end('offline'));
   });
   function sit(code, room, host) { const j = Date.now(); seat = { code, room, joined: j }; mine = null; store.set('seat', seat); }
-  const here = () => Object.values(P).filter(p => T && p.room === T.room && !p.left && !T.kicked.includes(tag(p)) && (p.id === me.id || Date.now() - p.seen < 10 * 60e3)).sort((a, b) => a.joined - b.joined || (a.id < b.id ? -1 : 1));
-  setInterval(() => { if (!seat) return; if (Date.now() - T.ts > LIFE) return drop('That table has finished.'); sendMe(); sendT(); changed(T); }, 10000);
-  const back = () => { if (!document.hidden && seat && !local()) { Net.wake(); sendMe(); } };
+  const here = () => Object.values(P).filter(p => T && p.room === T.room && !p.left && (!isBot(p.id) || local() || seatOf(p)) && !T.kicked.includes(tag(p)) && (p.id === me.id || Date.now() - p.seen < 10 * 60e3)).sort((a, b) => a.joined - b.joined || (a.id < b.id ? -1 : 1));
+  setInterval(() => { if (!seat) return; if (Date.now() - T.ts > LIFE) return drop('That table has finished.'); sendMe(); sendT(); crew(); changed(T); }, 10000);
+  const back = () => { if (document.hidden && seat && !local()) sendMe(); if (!document.hidden && seat && !local()) { Net.wake(); sendMe(); } };
   addEventListener('pageshow', back);
   document.addEventListener('visibilitychange', back);
   addEventListener('online', () => seat && !local() && Net.wake());
@@ -158,7 +177,7 @@ const Table = (() => {
   return {
     get on() { return !!seat; }, get t() { return T; }, get code() { return seat && seat.code; }, get me() { return me; }, get local() { return local(); }, get up() { return local() || Net.up(); }, get lost() { return lost; },
     here, note: id => { const p = P[id]; return p && T && p.room === T.room ? p : null; },
-    away: id => id !== me.id && !local() && (!P[id] || P[id].left || Date.now() - P[id].seen > 35000),
+    away: id => id !== me.id && !local() && (!P[id] || P[id].left || Date.now() - P[id].seen > 35000 || (!!P[id].dimAt && Date.now() - P[id].dimAt > 35000)), // gone, or still connected but put away
     onChange(f) { changed = f; },
     resume() { if (local()) sendMe(); else if (seat) Net.open(seat.code, note, state); },
     async create(name, rules) {
@@ -191,14 +210,28 @@ const Table = (() => {
       bots.forEach((b, k) => { P[b.id] = Object.assign({}, b, { room: 'bots', joined: j + 1 + k, ts: j, seen: 9e15 }); }); store.set('bots', P);
       put(blank('bots', Object.assign({}, rules, { tap: true }))); sendMe(); changed(null); this.deal();
     },
-    bot(id, patch) { if (!local() || !P[id] || id === me.id) return; Object.assign(P[id], patch); store.set('bots', P); if (seat) changed(T); },
-    botCalls(id) { if (local() && T.phase === 'roll') put({ phase: 'open', by: id }); },
+    bot(id, patch) { if (!isBot(id) || !P[id] || !seat || (!local() && T.keeper !== me.id)) return; Object.assign(P[id], patch); if (local()) store.set('bots', P); else { sendBot(P[id]); saveCrew(); } if (seat) changed(T); },
+    botCalls(id) { if ((local() || T.keeper === me.id) && T.phase === 'roll') put({ phase: 'open', by: id }); },
+    botSays(id, text) { if (local() || !T) return; const k = uid(); heard.add(k); Net.send('say', { k, id, room: T.room, text }, false); },
+    isBot, get bots() { return ((T && T.bots) || []).map(b => b.k); },
+    seatBots(keys) { // between games; whoever adds them, their phone plays them. Bots can't hear, so bids go through the app
+      const had = T.bots || [], j = Date.now(), bots = keys.map((k, i) => had.find(b => b.k === k) || { k, j: j + i });
+      put(Object.assign({ bots, keeper: me.id }, bots.length && !T.tap ? { tap: true, bids: [] } : {})); crew(); changed(T);
+    },
+    keeps(calm) { // is it this phone's job to play the bots? calm: how long it has been awake and connected
+      if (!seat || !T || local() || calm < 1500) return false;
+      if (T.keeper === me.id) { if (crewKey !== T.room + JSON.stringify(T.bots || [])) crew(); if (crewed() && !T.tap && T.phase !== 'open') put({ tap: true, bids: [] }); return crewed(); }
+      if (!crewed()) return false; const k = P[T.keeper], gone = !k || k.left || k.room !== T.room || T.kicked.includes(tag(k));
+      if (gone ? calm < 6000 : calm < 15000 || !this.away(T.keeper)) return false; // only step in when sure it's them and not us
+      const next = here().find(p => !isBot(p.id) && (p.id === me.id || (p.bots && !this.away(p.id)))); if (next && next.id === me.id) { put({ keeper: me.id }); crew(); } return false;
+    },
+    again() { if (T.phase !== 'lobby') round({}); }, // same round, fresh dice
     keep() { if (T && !T.club) put({ club: uid() }); },
     history(get, put) { logs = { get, put }; }, sendLog,
     style(patch) { Object.assign(me, patch); store.set('me', me); sendMe(); }, // my cup: travels with my own note, so it never touches the game
     cancel() { if (resolve) resolve('cancel'); },
     dealIn() { if (T.phase === 'roll' && !T.ev.length && !T.bids.length && T.players.length < 8 && !T.players.some(p => p.id === me.id)) put({ players: unique([...T.players, { id: me.id, name: me.name }]) }); },
-    deal() { const ps = unique(here().slice(0, 8).map(p => ({ id: p.id, name: p.name }))); round({ game: Date.now(), players: ps, ev: [], first: rand(ps.length) }); },
+    deal() { const h = here(), people = h.filter(p => !isBot(p.id)).slice(0, 8), spare = h.filter(p => isBot(p.id)).slice(0, 8 - people.length), ps = unique(h.filter(p => people.includes(p) || spare.includes(p)).map(p => ({ id: p.id, name: p.name }))); round({ game: Date.now(), players: ps, ev: [], first: rand(ps.length) }); },
     set(patch) { put(patch); },
     bid(i, q, f) { if (T.phase === 'roll') put({ bids: [...T.bids, { i, q, f }] }); },
     rolled(rid) { sendMe({ rid, rolled: true, dice: null }); },
@@ -208,14 +241,14 @@ const Table = (() => {
     undo() { if (T.ev.length) round({ phase: 'pick', ev: T.ev.slice(0, -1), undone: [T.ev[T.ev.length - 1], ...(T.undone || [])] }); },
     redo() { if (T.phase === 'pick' && T.undone) round({ ev: [...T.ev, ...T.undone] }); },
     remove(id) {
-      const i = T.players.findIndex(p => p.id === id), g = Rules.gameState(T.players, T.ev.flat()), patch = id === me.id ? {} : { kicked: [...T.kicked, P[id] ? tag(P[id]) : id + ':0'] };
+      const i = T.players.findIndex(p => p.id === id), g = Rules.gameState(T.players, T.ev.flat()), patch = id === me.id ? {} : { kicked: [...T.kicked, P[id] ? tag(P[id]) : id + ':0'] }; if (isBot(id) && T.bots) patch.bots = T.bots.filter(b => 'bot-' + b.k !== id);
       if (T.phase !== 'lobby' && i >= 0 && g.left[i] > 0 && g.winner == null) return round(Object.assign(patch, { ev: [...T.ev, Array(g.left[i]).fill(i)] }));
       if (Object.keys(patch).length) put(patch);
     },
     async leave() {
       if (local()) return drop('');
       going = true;
-      this.remove(me.id); const last = here().length < 2; if (last) put({ closed: true }); sendMe({ left: true, dice: null });
+      this.remove(me.id); const last = here().filter(p => !isBot(p.id)).length < 2; if (last) put({ closed: true }); sendMe({ left: true, dice: null });
       await new Promise(r => setTimeout(r, 250)); going = false; drop('');
     }
   };

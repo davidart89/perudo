@@ -30,8 +30,10 @@ const Sound = (() => {
   // word for it: check the clock moves and that something really comes out, and rebuild on the next touch if not.
   let stuck = 0, mode = '', dead = '', // dead: '' fine, 'away' start clean, 'bad' it failed
     meter = null, quiet = 0, seen = null, built = 0, shy = false, waking = null;
+  let why = ''; const fixes = []; // what went wrong, shown at the foot of the Rules tab
   function rebuild() {
     if (dead === 'away') shy = false; else if (Date.now() - built < 15000) shy = !shy; // the last rebuild didn't hold: try the gentler audio mode, which can share with a call
+    if (dead !== 'away') fixes.push(dead === 'bad' ? why || 'went quiet' : 'froze'); why = '';
     const old = ctx; dead = ''; quiet = 0; seen = null; ctx = null; tune = null; mode = ''; try { old.close().catch(() => {}); } catch (e) {}
   }
   function frozen() { // says it's running, but its clock has stopped
@@ -67,7 +69,7 @@ const Sound = (() => {
     band();
     if (ctx.state !== 'running') {
       const c = ctx; c.resume().catch(() => {}); if (waking === c) return; waking = c; clearTimeout(stuck); // after a lock or a call iPhones can leave sound dead: build it again on the next tap
-      stuck = setTimeout(() => { waking = null; if (ctx === c && c.state !== 'running' && !document.hidden) { if (Date.now() - built < 15000) shy = !shy; mode = ''; tune = null; ctx = null; c.close().catch(() => {}); } }, 1200);
+      stuck = setTimeout(() => { waking = null; if (ctx === c && c.state !== 'running' && !document.hidden) { fixes.push('would not wake'); if (Date.now() - built < 15000) shy = !shy; mode = ''; tune = null; ctx = null; c.close().catch(() => {}); } }, 1200);
     }
   }
   // Table music: one recorded loop per table, fetched the first time it's wanted. Each file has a spare second
@@ -87,7 +89,7 @@ const Sound = (() => {
     vol.gain.setValueAtTime(0, c.currentTime); vol.gain.linearRampToValueAtTime(.3, c.currentTime + 1.5); src.connect(vol); vol.connect(bed); src.start(0, .5 + Date.now() / 1000 % LOOP[n]); tune = { n, c, src, vol };
   }
   const duck = sec => { if (!tune) return; const g = bed.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(.2, t, .05); g.setTargetAtTime(1, t + sec, .6); };
-  try { if (navigator.audioSession && navigator.audioSession.addEventListener) navigator.audioSession.addEventListener('statechange', () => { if (navigator.audioSession.state === 'interrupted' && ctx) dead = 'bad'; }); } catch (e) {}
+  try { if (navigator.audioSession && navigator.audioSession.addEventListener) navigator.audioSession.addEventListener('statechange', () => { if (navigator.audioSession.state === 'interrupted' && ctx) { dead = 'bad'; why = 'was interrupted'; } }); } catch (e) {}
   const ready = () => on && ctx && ctx.state === 'running';
   function play(buf, when, gain, rate, cutoff, pan) {
     const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rate || 1; g.gain.value = gain;
@@ -125,6 +127,7 @@ const Sound = (() => {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (ctx) dead = dead || 'away'; } /* start clean after any time away */ if (document.hidden && tune) ctx.suspend().catch(() => {}); if (!document.hidden && on && ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); });
   return {
     init, set(v) { if (v && !on && ctx) dead = dead || 'away'; on = v; if (v) { if (ctx) init(); } else { session(); band(); } }, // off and on again is a full restart
+    repairs: () => !ctx ? '' : fixes.length ? `Sound restarted ${fixes.length === 1 ? 'once' : fixes.length + ' times'} since opening. Last time it ${fixes[fixes.length - 1]}.` : 'Sound is working normally.',
     healthy: () => !!ctx && ctx.state === 'running' && !dead, music(n) { n = LOOP[n] ? n : ''; if (n !== want) { want = n; band(); } }, playing: () => tune ? tune.n : '', cup(k) { cup = k; },
     // dice colliding in the cup: force 0..1, n dice
     rattle: safe((force, n) => {

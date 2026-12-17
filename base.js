@@ -27,6 +27,7 @@ function feel(btn) {
   btn.replaceWith(w); l.append(i); w.append(btn, l); let used = false;
   i.onchange = () => { if (used) return; used = true; setTimeout(() => { used = false; btn.click(); }, 30); }; // let the tick play before the screen changes
 }
+const botOf = id => Brain.BOTS[String(id).replace('bot-', '')];
 const pick = a => a[Math.floor(Math.random() * a.length)];
 function rand(n) { // fair whole number 0..n-1
   const b = new Uint32Array(1), top = Math.floor(4294967296 / n) * n;
