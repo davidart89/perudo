@@ -36,6 +36,7 @@ const Sound = (() => {
       // everything passes a soft ceiling, so loud moments round off instead of crackling
       const soft = ctx.createWaveShaper(), curve = new Float32Array(2049), trim = ctx.createGain(); for (let i = 0; i < 2049; i++) curve[i] = .92 * Math.tanh((i / 1024 - 1) * 1.9) / Math.tanh(1.9);
       soft.curve = curve; trim.gain.value = .5; out = ctx.createGain(); out.gain.value = .95; out.connect(comp); comp.connect(trim); trim.connect(soft); soft.connect(ctx.destination);
+      bed = ctx.createGain(); bed.gain.value = 1; bed.connect(soft); // music goes under everything else
       // a little room around everything
       const room = ctx.createConvolver(), wet = ctx.createGain(); wet.gain.value = .2;
       room.buffer = buffer(.7, t => (Math.random() * 2 - 1) * Math.exp(-8.5 * t)); out.connect(room); room.connect(wet); wet.connect(comp);
@@ -45,11 +46,28 @@ const Sound = (() => {
       const todo = [220, 329.6, 440, 659.3, 261.6, 311.1, 196, 246.9, 293.7, 392, 587.3, 174.6, 349.2, 523.3, 164.8, 415.3, 493.9, 277.2, 554.4, 880].filter(f => !strings[f]);
       (function next() { const f = todo.shift(); if (!f || !ctx) return; strings[f] = strings[f] || pluck(f); setTimeout(next, 60); })();
     }
+    band();
     if (ctx.state !== 'running') {
       const c = ctx; c.resume().catch(() => {}); clearTimeout(stuck); // after a lock or a call iPhones can leave sound dead: build it again on the next tap
       stuck = setTimeout(() => { if (ctx === c && c.state !== 'running' && !document.hidden) { ctx = null; c.close().catch(() => {}); } }, 1200);
     }
   }
+  // Table music: one recorded loop per table, fetched the first time it's wanted. Each file has a spare second
+  // of the loop at both ends, so it repeats without a gap however the phone decodes it.
+  const LOOP = { rosewood: 82.29787, felt: 96.00982, marble: 80.9561, pub: 88.27585, beach: 88.61506 };
+  let bed, want = '', tune = null, kept = {}, fetching = '';
+  function hush() { if (!tune) return; const { src, vol, c } = tune; tune = null; try { vol.gain.cancelScheduledValues(c.currentTime); vol.gain.setTargetAtTime(0, c.currentTime, .25); src.stop(c.currentTime + 1.5); } catch (e) {} }
+  async function band() {
+    const n = on ? want : ''; if (tune && (tune.n !== n || tune.c !== ctx)) hush(); if (!n || !ctx || tune || fetching === n) return;
+    const c = ctx; let buf = kept[n];
+    if (!buf) {
+      fetching = n; try { const r = await fetch(`music/${n}.m4a`); if (!r.ok) throw 0; const a = await r.arrayBuffer(); buf = await new Promise((y, x) => c.decodeAudioData(a, y, x)); kept = { [n]: buf }; } catch (e) {}
+      if (fetching === n) fetching = ''; if (!buf) return; if (n !== (on ? want : '') || c !== ctx || tune) return band();
+    }
+    const src = c.createBufferSource(), vol = c.createGain(); src.buffer = buf; src.loop = true; src.loopStart = .5; src.loopEnd = .5 + LOOP[n];
+    vol.gain.setValueAtTime(0, c.currentTime); vol.gain.linearRampToValueAtTime(.3, c.currentTime + 1.5); src.connect(vol); vol.connect(bed); src.start(0, .5); tune = { n, c, src, vol };
+  }
+  const duck = sec => { if (!tune) return; const g = bed.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(.2, t, .05); g.setTargetAtTime(1, t + sec, .6); };
   const ready = () => on && ctx && ctx.state === 'running';
   function play(buf, when, gain, rate, cutoff, pan) {
     const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rate || 1; g.gain.value = gain;
@@ -84,9 +102,9 @@ const Sound = (() => {
     const c = ctx, t = Date.now(); c.resume().then(() => { if (ctx === c && Date.now() - t < 400) go(); }).catch(() => {}); // still waking up: play it a moment late, not never
   };
   for (const e of ['touchend', 'click', 'keydown']) document.addEventListener(e, () => { if (on && (!ctx || ctx.state !== 'running')) init(); }, true); // any touch wakes the sound
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && on && ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && tune) ctx.suspend().catch(() => {}); if (!document.hidden && on && ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); });
   return {
-    init, set(v) { on = v; session(); }, cup(k) { cup = k; },
+    init, set(v) { on = v; session(); band(); }, music(n) { n = LOOP[n] ? n : ''; if (n !== want) { want = n; band(); } }, playing: () => tune ? tune.n : '', cup(k) { cup = k; },
     // dice colliding in the cup: force 0..1, n dice
     rattle: safe((force, n) => {
       thud(0, 210, 120, .06, .18 + force * .4); // low enough to feel in the hand
@@ -100,7 +118,7 @@ const Sound = (() => {
     }),
     peek: safe(() => { swish(0, .2, 350, 1100, .3); play(clicks[3], .05, .14, .7, 1500); }),
     cover: safe(() => { swish(0, .1, 900, 300, .1); thud(.07, 130, 60, .14, .35); }),
-    call: safe(() => { for (const [t, p] of [[0, 1], [.13, 1], [.3, .7]]) { knock(t, p, .9); thud(t, 130, 48, .35, .8); } [220, 329.6, 440].forEach((f, i) => note(f, .32 + i * .03, .45)); }),
+    call: safe(() => { duck(2.6); for (const [t, p] of [[0, 1], [.13, 1], [.3, .7]]) { knock(t, p, .9); thud(t, 130, 48, .35, .8); } [220, 329.6, 440].forEach((f, i) => note(f, .32 + i * .03, .45)); }),
     reveal: safe(n => { swish(0, .3, 300, 2200, .28); thud(.02, 95, 48, .5, .6); for (let i = 0; i < n; i++) play(clicks[i], .16 + i * .07, .6, .9 + i * .07, 6000, -.4 + i * .2); }),
     tap: safe(() => knock(0, 1.5, .4)),
     lose: safe(() => { knock(0, 1.1, .5); knock(.13, .75, .6); }),
@@ -109,8 +127,8 @@ const Sound = (() => {
     nudge: safe(() => { knock(0, 1.4, .6); knock(.12, 1.4, .6); }),
     good: safe(() => { note(440, 0, .5); note(659.3, .09, .5); }),
     bad: safe(() => { knock(0, .8, .5); knock(.12, .8, .5); }),
-    palifico: safe(() => { [220, 261.6, 329.6, 311.1, 329.6].forEach((f, i) => note(f, i * .14, .4)); thud(0, 80, 45, .6, .5); thud(.56, 80, 45, .8, .6); }),
-    win: safe(() => {
+    palifico: safe(() => { duck(2); [220, 261.6, 329.6, 311.1, 329.6].forEach((f, i) => note(f, i * .14, .4)); thud(0, 80, 45, .6, .5); thud(.56, 80, 45, .8, .6); }),
+    win: safe(() => { duck(5);
       const Am = [220, 261.6, 329.6, 440, 659.3], G = [196, 246.9, 293.7, 392, 587.3], F = [174.6, 261.6, 349.2, 440, 523.3], E = [164.8, 246.9, 329.6, 415.3, 493.9], A = [220, 277.2, 329.6, 440, 554.4, 659.3, 880];
       [[Am, 0], [Am, .3, 1], [Am, .45], [G, .75], [G, 1.05, 1], [F, 1.2], [F, 1.5, 1], [E, 1.65], [E, 1.95, 1], [E, 2.1]].forEach(([c, t, up]) => strum(c, t, .27, up));
       strum(A, 2.55, .36);

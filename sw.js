@@ -1,6 +1,6 @@
 // Keeps the whole app on the phone so it works with no signal.
 // Bump VERSION with every release.
-const VERSION = 'perudo-14';
+const VERSION = 'perudo-15';
 const dice = []; for (let f = 1; f <= 6; f++) for (let i = 0; i < 4; i++) dice.push(`art/d${f}${i}.webp`);
 const looks = ['black', 'oxblood', 'copper', 'wood'].map(c => `art/cup-${c}.webp`).concat(['felt', 'marble', 'pub', 'beach'].map(t => `art/table-${t}.webp`), ['rosewood', 'felt', 'marble', 'pub', 'beach'].map(t => `art/mini-${t}.webp`));
 for (const k of ['red', 'black', 'brass', 'sea']) for (let f = 1; f <= 6; f++) for (let i = 0; i < 4; i++) looks.push(`art/d-${k}-${f}${i}.webp`);
@@ -9,6 +9,8 @@ self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c =>
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('perudo-') && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  if (new URL(e.request.url).pathname.includes('/music/')) // big and rarely changed: kept apart, saved the first time it's played
+    return e.respondWith(caches.open('music-1').then(c => c.match(e.request).then(hit => hit || fetch(e.request).then(r => { if (r.status === 200) c.put(e.request, r.clone()); return r; }))));
   const ask = e.request.mode === 'navigate' ? './' : e.request;
   e.respondWith(caches.open(VERSION).then(c => c.match(ask, { ignoreSearch: true })).then(hit => hit || fetch(e.request)));
 });

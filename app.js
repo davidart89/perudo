@@ -113,6 +113,7 @@ function holdToPeek(el) {
   el.onkeyup = () => peek(false);
 }
 /* ---------- style: your own cup, everyone's table ---------- */
+let musicOn = store.get('music', false);
 const lookNow = () => Looks.table(Table.on ? Table.t.look : store.get('look', 'rosewood'));
 const tableFree = () => !Table.on || Table.t.phase === 'lobby' || tableGame().winner != null; // a shared table only changes between games
 let drawnTop = null;
@@ -120,7 +121,7 @@ function dress() { // put the chosen cup and table on screen
   const me = Table.me, k = Looks.cup(me.cup), l = lookNow(), c = $('#cupimg'); Sound.cup(k);
   if (c.getAttribute('href') !== Looks.cups[k].art) c.setAttribute('href', Looks.cups[k].art);
   const top = Looks.mark(k, me.mark) + (Table.on && isKing(me) ? Looks.crown : ''); if (top !== drawnTop) $('#mark').innerHTML = drawnTop = top;
-  document.documentElement.dataset.look = l; drawStyle();
+  document.documentElement.dataset.look = l; Sound.music(musicOn ? l : ''); drawStyle();
 }
 const styling = () => !$('#sheet').hidden && $('#sheet').classList.contains('look');
 function drawStyle() { // update in place, so the rows keep their scroll position
@@ -130,6 +131,7 @@ function drawStyle() { // update in place, so the rows keep their scroll positio
   s.querySelectorAll('[data-set]').forEach(b => { const x = Looks.sets[b.dataset.set]; b.setAttribute('aria-checked', x.cup === Looks.cup(me.cup) && x.dice === Looks.bones(me.bones) && (x.table === l || !free)); });
   s.querySelectorAll('[data-look]').forEach(b => { b.setAttribute('aria-checked', b.dataset.look === l); b.disabled = !free; });
   s.querySelectorAll('[data-letter]').forEach(b => b.disabled = m.length > 2); s.querySelector('.rub').disabled = !m;
+  s.querySelector('[data-a=music]').setAttribute('aria-checked', musicOn);
   $('#who-table').textContent = !Table.on ? '' : free ? 'Changes for everyone' : 'Change it between games';
 }
 $('#style').onclick = () => {
@@ -139,12 +141,14 @@ $('#style').onclick = () => {
     <div class="sub"><h3>Your cup</h3></div><div class="swipe" role="radiogroup" aria-label="Your cup">${Object.keys(Looks.cups).map(k => `<button role="radio" data-cup="${k}"><svg></svg>${Looks.cups[k].name}</button>`).join('')}</div>
     <div class="sub"><h3>Your dice</h3></div><div class="swipe bones" role="radiogroup" aria-label="Your dice">${Object.keys(Looks.dice).map(k => `<button role="radio" data-bones="${k}"><img src="${Looks.die(k, 5, 0)}" alt="">${Looks.dice[k]}</button>`).join('')}</div>
     <div class="sub"><h3>Table</h3><span id="who-table"></span></div><div class="swipe" role="radiogroup" aria-label="Table">${Object.keys(Looks.tables).map(k => `<button role="radio" data-look="${k}"><img src="art/mini-${k}.webp" alt="">${Looks.tables[k]}</button>`).join('')}</div>
+    <div class="pad" style="margin-top:8px"><button class="switch" role="switch" data-a="music"><span>Table music<small>Each table has its own. In the same room, turn it on for one phone only.</small></span><i></i></button></div>
     <div class="sub"><h3>Initials on your cup</h3><span>Up to three</span></div><div class="pad"><div class="letters">${[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(c => `<button data-letter="${c}">${c}</button>`).join('')}<button class="rub" data-a="rub" aria-label="Delete last letter">${svg('back')}</button></div></div></div>`;
   s.hidden = false; drawStyle(); s.querySelectorAll('[aria-checked=true]').forEach(b => { b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 130; });
 };
 function restyle(b) { // a tap inside the Style sheet
   const d = b.dataset, m = Looks.initials(Table.me.mark);
-  if (d.set) {
+  if (d.a === 'music') { musicOn = !musicOn; store.set('music', musicOn); Sound.tap(); if (musicOn && !soundOn) $('#sound').onclick(); }
+  else if (d.set) {
     const x = Looks.sets[d.set]; Table.style({ cup: x.cup, bones: x.dice }); preload(); Sound.cup(x.cup); Sound.slam(3); buzz(30);
     if (tableFree()) { store.set('look', x.table); if (Table.on && Table.t.look !== x.table) Table.set({ look: x.table }); }
   } else if (d.bones) { Table.style({ bones: d.bones }); preload(); Sound.rattle(.7, 3); }
@@ -586,7 +590,8 @@ function drawRules() {
     <li><b>Switching to ones:</b> halve the number and round up. Five fours → three ones.</li>
     <li><b>Switching back from ones:</b> double it and add one. Three ones → seven of anything.</li>
     <li>You can’t open a round on ones, unless it’s palifico.</li></ul></div>
-  <div class="card"><h2>Palifico</h2><p>The first time someone drops to one die, the next round is palifico. They start and choose the face. Nobody can change it, only raise the number, and ones aren’t wild. Skip it when only two players are left.</p></div>`;
+  <div class="card"><h2>Palifico</h2><p>The first time someone drops to one die, the next round is palifico. They start and choose the face. Nobody can change it, only raise the number, and ones aren’t wild. Skip it when only two players are left.</p></div>
+  <p class="dim center" style="font-size:13px;padding:4px 10px;-webkit-user-select:text;user-select:text">Music by Kevin MacLeod (incompetech.com), shortened to loop: Bossa Antigua, Backbay Lounge, Cool Vibes, Fiddles McGinty, Tiki Bar Mixer. Licensed under Creative Commons: By Attribution 4.0, creativecommons.org/licenses/by/4.0</p>`;
 }
 $('#rules').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; Sound.init(); const d = b.dataset, was = Rules.checkBid(A, B, { strict: isStrict(), palifico: bidPal }).ok;
