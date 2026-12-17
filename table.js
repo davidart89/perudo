@@ -74,6 +74,8 @@ const Table = (() => {
   let seat = store.get('seat', null), T = seat ? store.get('table', null) : null, P = {}, mine = null, changed = () => {}, lastFix = 0, resolve = null;
   const LIFE = 6 * 3600e3;
   if (!T || T.ver !== 4 || Date.now() - T.ts > LIFE) { seat = null; T = null; store.set('seat', null); store.set('table', null); } // last night's table is over
+  const local = () => !!seat && !!seat.local; // a game against the bots: same table, nothing sent anywhere
+  if (local()) P = store.get('bots', {}) || {};
   const fresh = t => t && !t.closed && Date.now() - t.ts < LIFE;
   // Which copy of the table wins? Later round first, then a Perudo call beats a raise made at the same moment.
   const called = t => t.phase === 'open' ? 1 : 0;
@@ -85,10 +87,10 @@ const Table = (() => {
     if (a.room === b.room) { if (a.n !== b.n) return a.n > b.n; if (a.rid === b.rid && called(a) !== called(b)) return called(a) > called(b); }
     return a.v > b.v || (a.v === b.v && a.w > b.w);
   };
-  const sendT = () => T && Net.send('table', T, true);
+  const sendT = () => T && !local() && Net.send('table', T, true);
   function sendMe(extra) {
-    if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name, cup: me.cup, mark: me.mark, bones: me.bones, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
-    P[me.id] = mine; Net.send('p/' + me.id, mine, true);
+    if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name || 'Rookie', cup: me.cup, mark: me.mark, bones: me.bones, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
+    P[me.id] = mine; if (!local()) Net.send('p/' + me.id, mine, true);
   }
   function put(patch) { // change the shared table and tell everyone
     const old = T; T = Object.assign({}, T, patch, { v: T && !patch.room ? T.v + 1 : Math.max((T ? T.v : 0) + 1, Date.now()), w: me.id, ts: Date.now() });
@@ -100,7 +102,7 @@ const Table = (() => {
   let logs = { get: () => [], put: () => false }, sentLog = 0, early = null;
   let logDue = 0;
   function sendLog() { // at most one every 4 seconds, but never skipped
-    if (logDue || !seat || !T) return; const wait = sentLog + 4000 - Date.now(); if (wait > 0) { logDue = setTimeout(() => { logDue = 0; sendLog(); }, wait); return; }
+    if (logDue || !seat || !T || local()) return; const wait = sentLog + 4000 - Date.now(); if (wait > 0) { logDue = setTimeout(() => { logDue = 0; sendLog(); }, wait); return; }
     const games = logs.get(); if (games.length) { sentLog = Date.now(); Net.send('log', { club: T.club || '', room: T.room, games }, true); }
   }
   function readLog(d) {
@@ -146,19 +148,19 @@ const Table = (() => {
   function sit(code, room, host) { const j = Date.now(); seat = { code, room, joined: j }; mine = null; store.set('seat', seat); }
   const here = () => Object.values(P).filter(p => T && p.room === T.room && !p.left && !T.kicked.includes(tag(p)) && (p.id === me.id || Date.now() - p.seen < 10 * 60e3)).sort((a, b) => a.joined - b.joined || (a.id < b.id ? -1 : 1));
   setInterval(() => { if (!seat) return; if (Date.now() - T.ts > LIFE) return drop('That table has finished.'); sendMe(); sendT(); changed(T); }, 10000);
-  const back = () => { if (!document.hidden && seat) { Net.wake(); sendMe(); } };
+  const back = () => { if (!document.hidden && seat && !local()) { Net.wake(); sendMe(); } };
   addEventListener('pageshow', back);
   document.addEventListener('visibilitychange', back);
-  addEventListener('online', () => seat && Net.wake());
+  addEventListener('online', () => seat && !local() && Net.wake());
   const unique = ps => { const used = {}; return ps.map(p => { let n = p.name, k = 2; while (used[n.toLowerCase()]) n = p.name.slice(0, 13) + ' ' + k++; used[n.toLowerCase()] = 1; return { id: p.id, name: n }; }); }; // two Bens become Ben and Ben 2
   const setName = n => { me.name = n; store.set('me', me); };
   const blank = (room, rules, club) => ({ ver: 4, n: 0, room, phase: 'lobby', rid: uid(), players: [], ev: [], bids: [], by: null, first: 0, game: null, kicked: [], closed: false, tap: rules.tap, anyone: rules.anyone, strict: rules.strict, look: rules.look, club: club || null });
   return {
-    get on() { return !!seat; }, get t() { return T; }, get code() { return seat && seat.code; }, get me() { return me; }, get up() { return Net.up(); }, get lost() { return lost; },
+    get on() { return !!seat; }, get t() { return T; }, get code() { return seat && seat.code; }, get me() { return me; }, get local() { return local(); }, get up() { return local() || Net.up(); }, get lost() { return lost; },
     here, note: id => { const p = P[id]; return p && T && p.room === T.room ? p : null; },
-    away: id => id !== me.id && (!P[id] || P[id].left || Date.now() - P[id].seen > 35000),
+    away: id => id !== me.id && !local() && (!P[id] || P[id].left || Date.now() - P[id].seen > 35000),
     onChange(f) { changed = f; },
-    resume() { if (seat) Net.open(seat.code, note, state); },
+    resume() { if (local()) sendMe(); else if (seat) Net.open(seat.code, note, state); },
     async create(name, rules) {
       setName(name);
       for (let i = 0; i < 6; i++) {
@@ -184,6 +186,13 @@ const Table = (() => {
     },
     onSay(f) { onSay = f; },
     say(text) { text = String(text).trim().slice(0, 120); if (!seat || !T || !text || Date.now() - said < 600) return ''; said = Date.now(); Net.send('say', { k: uid(), id: me.id, room: T.room, text }, false); return text; },
+    versus(name, bots, rules) { // sit down with the bots
+      if (name) setName(name); const j = Date.now(); Net.close(); seat = { code: '', room: 'bots', joined: j, local: true }; store.set('seat', seat); mine = null; T = null; P = {};
+      bots.forEach((b, k) => { P[b.id] = Object.assign({}, b, { room: 'bots', joined: j + 1 + k, ts: j, seen: 9e15 }); }); store.set('bots', P);
+      put(blank('bots', Object.assign({}, rules, { tap: true }))); sendMe(); changed(null); this.deal();
+    },
+    bot(id, patch) { if (!local() || !P[id] || id === me.id) return; Object.assign(P[id], patch); store.set('bots', P); if (seat) changed(T); },
+    botCalls(id) { if (local() && T.phase === 'roll') put({ phase: 'open', by: id }); },
     keep() { if (T && !T.club) put({ club: uid() }); },
     history(get, put) { logs = { get, put }; }, sendLog,
     style(patch) { Object.assign(me, patch); store.set('me', me); sendMe(); }, // my cup: travels with my own note, so it never touches the game
@@ -204,6 +213,7 @@ const Table = (() => {
       if (Object.keys(patch).length) put(patch);
     },
     async leave() {
+      if (local()) return drop('');
       going = true;
       this.remove(me.id); const last = here().length < 2; if (last) put({ closed: true }); sendMe({ left: true, dice: null });
       await new Promise(r => setTimeout(r, 250)); going = false; drop('');
