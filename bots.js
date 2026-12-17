@@ -2,7 +2,7 @@
 // Seats the bots and plays their turns. They use the same table as linked phones, so every screen works the same.
 let rivals = store.get('rivals', ['accountant', 'liar', 'hothead']).filter(k => Brain.BOTS[k]), plan = { key: '' }, talked = 0;
 function chatter(id, kind, odds) { // a bit of table talk, never two at once
-  const o = botOf(id); if (!o || Date.now() - talked < 2600 || Math.random() > odds) return; talked = Date.now(); const m = { name: o.name, text: pick(o.say[kind]) }; Sound.pop(); if (Table.local) $('#toasts').textContent = ''; else Table.botSays(id, m.text); toast(m);
+  const o = botOf(id); if (!o || Date.now() - talked < 2600 || Math.random() > odds) return; talked = Date.now(); const m = { name: o.name, text: pick(o.say[kind]) }; if (!Table.local) { Table.botSays(id, m.text); return heardSay(m, false, true); } Sound.pop(); $('#toasts').textContent = ''; toast(m);
 }
 // The same list picks who to play alone, and who fills the empty seats at a table with friends.
 $('#versus').onclick = () => chooseBots(false);

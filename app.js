@@ -570,11 +570,11 @@ async function seatMe(how, saved) {
 const QUICK = ['Liar!', 'No chance', 'Prove it', 'Hurry up!', 'Nice one', 'I’m scared', 'Easy', 'Drink!'], FACES = ['😂', '🤥', '🔥', '💀', '👑', '🍻'];
 let chat = { room: '', list: [] }, unread = 0, draft = ''; try { chat = JSON.parse(sessionStorage.getItem('chat')) || chat; } catch (e) {}
 const chatting = () => !$('#sheet').hidden && !!$('#chatlog');
-function heardSay(m, mine) {
+function heardSay(m, mine, bot) { // bot: table talk from a bot, kept in the chat but never counted as unread
   if (chat.room !== Table.t.room) chat = { room: Table.t.room, list: [] };
-  chat.list = [...chat.list, { name: m.name, text: m.text, mine: !!mine }].slice(-60); try { sessionStorage.setItem('chat', JSON.stringify(chat)); } catch (e) {}
+  chat.list = [...chat.list, { name: m.name, text: m.text, mine: !!mine, bot: !!bot }].slice(-60); try { sessionStorage.setItem('chat', JSON.stringify(chat)); } catch (e) {}
   if (chatting()) drawLog(); if (mine) return;
-  Sound.pop(); if (chatting()) return; unread++; drawChat(); toast(m);
+  Sound.pop(); if (chatting()) return; if (!bot) { unread++; drawChat(); } toast(m);
 }
 function toast(m) {
   const t = document.createElement('p'), b = document.createElement('b'); b.textContent = m.name; t.append(b, m.text); $('#toasts').append(t);
@@ -586,7 +586,7 @@ function drawChat() { // the button, with a dot when there’s something new
 }
 function drawLog() {
   const l = $('#chatlog'), list = Table.on && chat.room === Table.t.room ? chat.list : [];
-  l.innerHTML = list.length ? list.map(m => `<p class="${m.mine ? 'mine' : ''}">${m.mine ? '' : `<b>${esc(m.name)}</b>`}<span>${esc(m.text)}</span></p>`).join('') : '<p class="dim">Say something. Everyone at the table sees it.</p>'; l.scrollTop = l.scrollHeight;
+  l.innerHTML = list.length ? list.map(m => `<p class="${m.mine ? 'mine' : ''}">${m.mine ? '' : `<b>${esc(m.name)}${m.bot ? ' <i>bot</i>' : ''}</b>`}<span>${esc(m.text)}</span></p>`).join('') : '<p class="dim">Say something. Everyone at the table sees it.</p>'; l.scrollTop = l.scrollHeight;
 }
 function say(text) { const t = Table.say(text); if (t) { heardSay({ name: Table.me.name, text: t }, true); Sound.tap(); } return !!t; }
 // The text box sits in its own small frame. Throwing the frame away afterwards forgets the typing,
@@ -715,7 +715,7 @@ if ('serviceWorker' in navigator) {
   }, 1500);
 }
 let first = 'cup', skip = false; try { first = sessionStorage.getItem('tab') || 'cup'; skip = !!sessionStorage.getItem('browser'); sessionStorage.removeItem('tab'); } catch (e) {}
-drawSound(); drawPill(); drawChat(); Table.onSay(m => { if (!botOf(m.id)) return heardSay(m); Sound.pop(); if (!chatting()) toast(m); }); Table.onChange(onTable); Table.history(() => Table.on ? giveGames() : [], takeGames); Table.resume(); if (Table.on) syncCup(); dress(); go(first); if (!installed && !skip) showInstall();
+drawSound(); drawPill(); drawChat(); Table.onSay(m => heardSay(m, false, !!botOf(m.id))); Table.onChange(onTable); Table.history(() => Table.on ? giveGames() : [], takeGames); Table.resume(); if (Table.on) syncCup(); dress(); go(first); if (!installed && !skip) showInstall();
 try { // carry on joining after the quick reload
   const p = JSON.parse(sessionStorage.getItem('seat') || 'null'); sessionStorage.removeItem('seat');
   if (p && !Table.on) { $('#pill').onclick(); $('#myname').value = p.name; $('#code').value = p.code; if (p.how === 'open') $('#openit').dataset.code = p.code; seatMe(p.how, p.saved); }

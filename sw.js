@@ -1,6 +1,6 @@
 // Keeps the whole app on the phone so it works with no signal.
 // Bump VERSION with every release.
-const VERSION = 'perudo-18';
+const VERSION = 'perudo-19';
 const dice = []; for (let f = 1; f <= 6; f++) for (let i = 0; i < 4; i++) dice.push(`art/d${f}${i}.webp`);
 const looks = ['black', 'oxblood', 'copper', 'wood'].map(c => `art/cup-${c}.webp`).concat(['felt', 'marble', 'pub', 'beach'].map(t => `art/table-${t}.webp`), ['rosewood', 'felt', 'marble', 'pub', 'beach'].map(t => `art/mini-${t}.webp`));
 for (const k of ['red', 'black', 'brass', 'sea']) for (let f = 1; f <= 6; f++) for (let i = 0; i < 4; i++) looks.push(`art/d-${k}-${f}${i}.webp`);
