@@ -476,7 +476,7 @@ function sumUp(c, l, pal) {
   const own = c[l.f], wild = pal || l.f === 1 ? 0 : c[1], n = own + wild;
   return { n, text: `${Rules.say(l.q, l.f)}: ${pal ? `${Rules.say(own, l.f)}. Palifico, so ones don’t count.` : `${Rules.say(own, l.f)} + ${wild} wild ${wild === 1 ? 'one' : 'ones'} = ${n}.`}` };
 }
-const bidLine = g => { const l = Table.t.tap && Table.t.phase === 'roll' && lastBid(); return l ? palTag(g) + pluralDie(l.q, l.f) : ''; };
+const bidLine = g => { const l = Table.t.tap && Table.t.phase === 'roll' && lastBid(); return l ? palTag(g) + pluralDie(l.q, l.f) + `<em class="inplay">${g.total} dice in play</em>` : ''; };
 function openButtons(g, i, h, v) {
   const t = Table.t, faces = '<button class="btn" data-a="faces">Everyone’s dice</button>', wait = l => `<button class="btn" disabled>${l}</button>`; let main;
   if (!h.full) main = wait('Counting…');

@@ -231,7 +231,9 @@ const Table = (() => {
     style(patch) { Object.assign(me, patch); store.set('me', me); sendMe(); }, // my cup: travels with my own note, so it never touches the game
     cancel() { if (resolve) resolve('cancel'); },
     dealIn() { if (T.phase === 'roll' && !T.ev.length && !T.bids.length && T.players.length < 8 && !T.players.some(p => p.id === me.id)) put({ players: unique([...T.players, { id: me.id, name: me.name }]) }); },
-    deal() { const h = here(), people = h.filter(p => !isBot(p.id)).slice(0, 8), spare = h.filter(p => isBot(p.id)).slice(0, 8 - people.length), ps = unique(h.filter(p => people.includes(p) || spare.includes(p)).map(p => ({ id: p.id, name: p.name }))); round({ game: Date.now(), players: ps, ev: [], first: rand(ps.length) }); },
+    // A new game seats the bots afresh: people keep their order round the table, the bots are shuffled in among them.
+    mixBots(ps) { const out = ps.filter(p => !isBot(p.id)), bots = ps.filter(p => isBot(p.id)); for (let k = bots.length - 1; k > 0; k--) { const j = rand(k + 1); [bots[k], bots[j]] = [bots[j], bots[k]]; } bots.forEach(b => out.splice(rand(out.length + 1), 0, b)); return out; },
+    deal() { const h = here(), people = h.filter(p => !isBot(p.id)).slice(0, 8), spare = h.filter(p => isBot(p.id)).slice(0, 8 - people.length), ps = this.mixBots(unique(h.filter(p => people.includes(p) || spare.includes(p)).map(p => ({ id: p.id, name: p.name })))); round({ game: Date.now(), players: ps, ev: [], first: rand(ps.length) }); },
     set(patch) { put(patch); },
     bid(i, q, f) { // the last word: only the player whose turn it is, and only a bid that beats the one before it on this table
       if (T.phase !== 'roll') return false; const g = Rules.gameState(T.players, T.ev.flat(), 5, { duel: T.duel }), last = T.bids[T.bids.length - 1] || null, now = last ? Rules.nextAlive(g.left, last.i) : g.starter == null ? T.first : g.starter;
