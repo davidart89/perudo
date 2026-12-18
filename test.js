@@ -11,6 +11,9 @@ let g = gameState(['a', 'b', 'c'], [0, 0, 0, 0]); assert(g.palifico && g.starter
 g = gameState(['a', 'b', 'c'], [0, 0, 0, 0, 1]); assert(!g.palifico && g.starter === 1);
 g = gameState(['a', 'b', 'c'], [2, 2, 2, 2, 2]); assert(g.starter === 0 && g.out[0] === 2 && g.winner === null);
 g = gameState(['a', 'b', 'c'], [2, 2, 2, 2, 2, 0, 0, 0, 0]); assert(!g.palifico, 'no palifico with two left');
+assert(g.skip, 'and it says so');
+g = gameState(['a', 'b', 'c'], [2, 2, 2, 2, 2, 0, 0, 0, 0], 5, { duel: true }); assert(g.palifico && !g.skip, 'palifico with two left when the switch is on');
+g = gameState(['a', 'b', 'c'], [0, 0, 0, 0]); assert(!g.skip, 'no note when palifico is on');
 g = gameState(['a', 'b'], [0, 0, 0, 0, 0]); assert(g.winner === 1);
 const O = { total: 10 };
 assert(!canBid(null, { q: 2, f: 1 }, O).ok); assert(!canBid(null, { q: 2, f: 1 }, { total: 10, palifico: true }).ok); assert(!canBid({ q: 10, f: 3 }, { q: 11, f: 3 }, O).ok);

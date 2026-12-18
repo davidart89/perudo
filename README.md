@@ -23,6 +23,9 @@ Play: https://davidart89.github.io/perudo/ (open it on a phone and follow the st
 - **A missing phone**: when the game is waiting for one, the Cup tab offers “Play on without” them.
 - The foot of the **Rules** tab shows the version and whether the sound has had to restart, and why.
 - **House rules**: ones are wild and nobody bids on them. Every bid needs more dice than the last one, with any face (“Strict faces” forbids the face going down). The app checks each bid on the phone that places it and again on the table itself, so an out-of-date phone or a slow bot can’t slip one in. Palifico: after someone drops to one die (with three or more left), ones aren’t wild and the face is locked for a round, and the app shows that all round.
+- **Reveal**: the strip shows the plain count of each face, the ones column is marked wild (or “not wild” in palifico), and the line spells the sum out: “7 sixes + 5 wild ones = 12”. Score keeps a Last round card (bids, the call, the sum, everyone’s dice) until the next call.
+- **Palifico with two left**: skipped by default, and a red note says so. A table switch (Score tab, and Rules) turns it on; it can’t change once a round has bids. Stored as `T.duel`, passed to `Rules.gameState(…, { duel })`.
+- **Bot pacing**: while a person is still in, a bot waits at least 2 s after any bid, so there’s time to call Perudo. When a bot starts the next round, the dice stay up 6 s first.
 - `node test.js` checks the bidding and scoring rules.
 - To release a change, bump `VERSION` in `sw.js` and push. Open apps check for it and refresh themselves at a quiet moment, never mid-game.
 

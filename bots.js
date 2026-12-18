@@ -18,7 +18,7 @@ function chooseBots(linked) {
   $('#sitdown').onclick = e => {
     e.stopPropagation(); s.hidden = true; if (linked) { if (Table.on && tableFree()) { Sound.good(); Table.seatBots(picked.slice(0, room)); } return; }
     arm(); plan = { key: '' }; quip = ''; const seats = rivals.map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]); // a new seating order each time
-    Table.versus(Table.me.name, seats.map(k => { const o = Brain.BOTS[k]; return { id: 'bot-' + k, name: o.name, cup: o.cup, bones: o.bones, mark: o.mark }; }), { anyone: store.get('anyone', true), strict: store.get('strict', false), look: store.get('look', 'rosewood') });
+    Table.versus(Table.me.name, seats.map(k => { const o = Brain.BOTS[k]; return { id: 'bot-' + k, name: o.name, cup: o.cup, bones: o.bones, mark: o.mark }; }), { anyone: store.get('anyone', true), strict: store.get('strict', false), duel: store.get('duel', false), look: store.get('look', 'rosewood') });
   };
   draw(); s.hidden = false;
 }
@@ -53,7 +53,7 @@ function botsTurn() {
         if (Brain.decide(see(i), o, Math.random).call) return after(key, (1000 + Math.random() * 1200) * quick, () => Table.botCalls(P[i].id));
       }
       const o = botOf(P[seat].id); if (!o) { plan = { key }; return; } // your turn
-      const d = Brain.decide(see(seat), o, Math.random), ms = (1100 + Math.random() * 1300 + (d.close ? 900 : 0)) * o.pace * quick; // close calls take a little longer
+      const d = Brain.decide(see(seat), o, Math.random), ms = Math.max(last && quick === 1 ? 2000 : 0, (1100 + Math.random() * 1300 + (d.close ? 900 : 0)) * o.pace * quick); // close calls take a little longer; while a person is in, at least 2 s to call Perudo first
       return after(key, ms, d.call ? () => Table.botCalls(P[seat].id) : () => { if (Table.bid(seat, d.bid.q, d.bid.f)) chatter(P[seat].id, 'bid', last ? .22 : .12); else plan = { key: '' }; }); // refused: the table moved on, think again
     }
     if (plan.act && Date.now() >= plan.at && (linked || !peeking)) { const act = plan.act; plan.act = null; act(); }
@@ -65,6 +65,6 @@ function botsTurn() {
   const h = holdUp(), v = verdict(g); if (!v || !h.full) return;
   if (!plan.said) { plan.said = true; const lb = lastBid(), other = v.loser === lb.i ? t.by : P[lb.i].id; Math.random() < .5 ? chatter(P[v.loser].id, 'lose', .6) : chatter(other, 'gloat', .4); }
   if (!botOf(P[v.next].id)) return; // a person starts the next one, from their own phone
-  if (!h.left && ((tab === 'cup' && $('#sheet').hidden) || (linked && h.any))) Table.lose(v.loser);
+  if (!h.left && (quick !== 1 || Date.now() - up.full >= 6000) && ((tab === 'cup' && $('#sheet').hidden) || (linked && h.any))) Table.lose(v.loser); // 6 s to take in the dice when a bot starts the next round
 }
 setInterval(botsTurn, 120);

@@ -173,7 +173,7 @@ const Table = (() => {
   addEventListener('online', () => seat && !local() && Net.wake());
   const unique = ps => { const used = {}; return ps.map(p => { let n = p.name, k = 2; while (used[n.toLowerCase()]) n = p.name.slice(0, 13) + ' ' + k++; used[n.toLowerCase()] = 1; return { id: p.id, name: n }; }); }; // two Bens become Ben and Ben 2
   const setName = n => { me.name = n; store.set('me', me); };
-  const blank = (room, rules, club) => ({ ver: 4, n: 0, room, phase: 'lobby', rid: uid(), players: [], ev: [], bids: [], by: null, first: 0, game: null, kicked: [], closed: false, tap: rules.tap, anyone: rules.anyone, strict: rules.strict, look: rules.look, club: club || null });
+  const blank = (room, rules, club) => ({ ver: 4, n: 0, room, phase: 'lobby', rid: uid(), players: [], ev: [], bids: [], by: null, first: 0, game: null, kicked: [], closed: false, tap: rules.tap, anyone: rules.anyone, strict: rules.strict, duel: !!rules.duel, look: rules.look, club: club || null });
   return {
     get on() { return !!seat; }, get t() { return T; }, get code() { return seat && seat.code; }, get me() { return me; }, get local() { return local(); }, get up() { return local() || Net.up(); }, get lost() { return lost; },
     here, note: id => { const p = P[id]; return p && T && p.room === T.room ? p : null; },
@@ -234,7 +234,7 @@ const Table = (() => {
     deal() { const h = here(), people = h.filter(p => !isBot(p.id)).slice(0, 8), spare = h.filter(p => isBot(p.id)).slice(0, 8 - people.length), ps = unique(h.filter(p => people.includes(p) || spare.includes(p)).map(p => ({ id: p.id, name: p.name }))); round({ game: Date.now(), players: ps, ev: [], first: rand(ps.length) }); },
     set(patch) { put(patch); },
     bid(i, q, f) { // the last word: only the player whose turn it is, and only a bid that beats the one before it on this table
-      if (T.phase !== 'roll') return false; const g = Rules.gameState(T.players, T.ev.flat()), last = T.bids[T.bids.length - 1] || null, now = last ? Rules.nextAlive(g.left, last.i) : g.starter == null ? T.first : g.starter;
+      if (T.phase !== 'roll') return false; const g = Rules.gameState(T.players, T.ev.flat(), 5, { duel: T.duel }), last = T.bids[T.bids.length - 1] || null, now = last ? Rules.nextAlive(g.left, last.i) : g.starter == null ? T.first : g.starter;
       if (i !== now || !g.left[i] || !Rules.canBid(last, { q, f }, { strict: !!T.strict, palifico: g.palifico, total: g.total }).ok) return false;
       put({ bids: [...T.bids, { i, q, f }] }); return true;
     },

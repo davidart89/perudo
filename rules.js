@@ -27,14 +27,15 @@
   const count = (dice, f, palifico) => dice.filter(d => d === f || (d === 1 && !palifico)).length;
   const nextAlive = (left, i) => { for (let k = 1; k <= left.length; k++) { const j = (i + k) % left.length; if (left[j] > 0) return j; } return i; };
   // A game is just its players (in seat order) and the list of who lost each die.
-  function gameState(players, losses, dice) {
+  // opts.duel: play palifico even when only two players are left (off by default: it is skipped, and skip says so)
+  function gameState(players, losses, dice, opts) {
     const start = dice || 5, left = players.map(() => start);
-    let starter = null, palifico = false;
+    let starter = null, palifico = false, skip = false; const duel = !!(opts && opts.duel);
     const out = [];
     for (const p of losses) {
       left[p]--;
       const alive = left.filter(n => n > 0).length;
-      palifico = left[p] === 1 && alive > 2;
+      palifico = left[p] === 1 && (alive > 2 || (duel && alive === 2)); skip = left[p] === 1 && alive === 2 && !duel;
       starter = p;
       if (left[p] === 0) {
         out.push(p);
@@ -42,7 +43,7 @@
       }
     }
     const alive = left.map((n, i) => n > 0 ? i : -1).filter(i => i >= 0);
-    return { left, starter, palifico, out, total: left.reduce((a, b) => a + b, 0), winner: alive.length === 1 ? alive[0] : null };
+    return { left, starter, palifico, skip, out, total: left.reduce((a, b) => a + b, 0), winner: alive.length === 1 ? alive[0] : null };
   }
   const api = { checkBid, canBid, suggest, count, nextAlive, gameState, say, NAMES };
   if (typeof module !== 'undefined') module.exports = api; else root.Rules = api;
