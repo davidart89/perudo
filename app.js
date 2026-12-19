@@ -51,23 +51,23 @@ function onMotion(e) {
     if (!shaking && hits >= 3) startShake();
   }
   if (shaking && m > 7) {
-    if (now - lastRattle > 55) { lastRattle = now; const force = Math.min(1, m / 34); Sound.rattle(force, cup.n); buzz(Math.round(12 + force * 26)); }
+    if (now - lastRattle > 55) { lastRattle = now; const force = Math.min(1, m / 34); Sound.rattle(force, cup.n); buzz(Math.round(12 + force * 26)); swing(.6 + .7 * force); }
     clearTimeout(settle); settle = setTimeout(endShake, Math.max(420, 700 - (now - began)));
   }
 }
-function startShake() { shaking = true; began = performance.now(); clearTimeout(settle); settle = setTimeout(endShake, 700); drawCup(); }
+function startShake() { shaking = true; began = performance.now(); clearTimeout(settle); settle = setTimeout(endShake, 700); swing(1, true); drawCup(); }
 function endShake() {
   if (!shaking) return; shaking = false; hits = 0; if (!canRoll()) return drawCup(); roll(); Sound.slam(cup.n); buzz([80, 45, 30, 35, 18]); drawCup();
-  stage.classList.add('landed'); setTimeout(() => stage.classList.remove('landed'), 320);
+  stage.classList.add('landed'); clearTimeout(landing); landing = setTimeout(() => stage.classList.remove('landed'), 460); thump();
 }
 function rollForMe() {
   if (shaking || !canRoll()) return;
-  shaking = true; drawCup(); let t = 0;
-  const tick = setInterval(() => { Sound.rattle(.5 + .4 * Math.random(), cup.n); buzz(18); if (++t > 12) { clearInterval(tick); endShake(); } }, 75);
+  shaking = true; swing(.85, true); drawCup(); let t = 0;
+  const tick = setInterval(() => { Sound.rattle(.5 + .4 * Math.random(), cup.n); buzz(18); swing(.85 + .35 * Math.sin(Math.PI * t / 12)); if (++t > 12) { clearInterval(tick); endShake(); } }, 75); // the shake swells and eases off
 }
 function peek(on) {
   if (on === peeking || (on && (cup.phase !== 'hidden' || shaking))) return;
-  peeking = on; if (!on) peekEnd = Date.now(); stage.classList.toggle('peek', on); Sound[on ? 'peek' : 'cover']();
+  peeking = on; if (!on) peekEnd = Date.now(); stage.classList.toggle('peek', on); pose(); Sound[on ? 'peek' : 'cover']();
   const b = $('#peek'); if (b) b.textContent = on ? 'Let go to cover' : 'Hold to peek';
   if (!on && Table.on && tab === 'cup') drawCup(); // catch up on anything that happened mid-peek
 }
@@ -83,6 +83,86 @@ function remark() {
   return pick(['Cups up!', 'The truth comes out.', 'Count them up.']);
 }
 let drawnDice = '';
+// ---- How the cup and dice move. Every move starts from a change of pose (down, peek, open) or a roll, never from a redraw. ----
+const lift = $('#lift'), jig = $('#jig'), still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+const POSE = { down: [0, 0, 0], peek: [21, -249, -5], open: [-25, -300, 11] }, at = ([x, y, r]) => `translate(${x}px,${y}px) rotate(${r}deg)`, sq = (x, y) => `scale(${x},${y})`;
+const DOWN = 'cubic-bezier(.11,0,.5,0)', UP = 'cubic-bezier(.5,1,.89,1)'; // falling, rising
+const KNOCK = 240, GAP = 45, G = 1664; // ms from the lift to the first die knocking the table, and between dice: Sound.reveal clicks at the same moments (sound.js). G: how fast dice fall, in table units a second, squared
+let posed = null, sweep = 0, landing = 0, amp = 1, lifting = null, squash = null, settled = '', flips = 0;
+function swing(a, now) { amp = now ? a : amp * .55 + a * .45; stage.style.setProperty('--amp', amp.toFixed(2)); } // how hard the cup is being shaken
+function thump() { if (!still() && document.body.animate) document.body.animate([{ transform: 'none' }, { transform: 'translateY(3px)' }, { transform: 'translateY(-1px)' }, { transform: 'none' }], { duration: 200, delay: 50, easing: 'ease-out' }); } // the table takes the slam
+function press(frames, ms, delay) { if (squash) squash.cancel(); squash = jig.animate(frames.map(([o, x, y]) => ({ offset: o, transform: sq(x, y), transformOrigin: '180px 432px' })), { duration: ms, delay: delay || 0, easing: 'ease-out' }); }
+function pose() {
+  const c = stage.classList, to = c.contains('open') ? 'open' : c.contains('peek') ? 'peek' : 'down', from = posed; posed = to;
+  if (from !== null && from !== to && lift.animate) try { move(from, to); } catch (e) { } // an old browser just shows the new pose
+}
+function move(from, to) {
+  const moving = lifting && lifting.playState === 'running', start = moving ? getComputedStyle(lift).transform : at(POSE[from]), end = at(POSE[to]);
+  if (lifting) lifting.cancel(); if (squash) { squash.cancel(); squash = null; }
+  if (still()) { // no travel: one fades out, the other fades in
+    lifting = lift.animate([{ transform: start, opacity: 1 }, { transform: start, opacity: 0, offset: .49 }, { transform: end, opacity: 0, offset: .5 }, { transform: end, opacity: 1 }], 150);
+    return;
+  }
+  if (to === 'open') {
+    // a hand whipping the cup away: press down, then up along an arc, the tilt swinging past and back
+    const f = [{ transform: start, easing: 'ease-out' }], A = moving || from !== 'down' ? 0 : 80, T = 480, N = 14, [x0, y0, r0] = moving ? [0, 0, 0] : POSE[from], rise = [[0, 0]];
+    if (A) f.push({ transform: at([x0 - 1, y0 + 5, r0 - 1.5]), offset: A / (A + T) });
+    if (!moving) for (let k = 1; k <= N; k++) {
+      const u = k / N, s = 1 - Math.pow(1 - Math.pow(u, 1.2), 3), q = 1 - s, bx = x0 + 34, by = y0 + (POSE.open[1] - y0) * .62;
+      const x = q * q * x0 + 2 * q * s * bx + s * s * POSE.open[0], y = q * q * (y0 + (A ? 5 : 0)) + 2 * q * s * by + s * s * POSE.open[1];
+      const r = r0 + (POSE.open[2] - r0) * s + 4.2 * Math.sin(Math.PI * Math.pow(u, 1.6)) - (A ? 1.5 * q * q : 0);
+      f.push({ transform: at([x.toFixed(1), y.toFixed(1), r.toFixed(2)]), offset: (A + T * u) / (A + T) }); rise.push([A + T * u, y]);
+    } else f.push({ transform: end });
+    lifting = lift.animate(f, A + T);
+    if (A) press([[0, 1, 1], [.3, 1.02, .968], [.62, .988, 1.02], [1, 1, 1]], 270);
+    if (A) tumble(rise);
+  } else if (to === 'peek') {
+    lifting = lift.animate([{ transform: start, easing: 'cubic-bezier(.3,.45,.35,1)' }, { transform: at([25, -263, -6.8]), offset: .62, easing: 'ease-in-out' }, { transform: end }], 240);
+    if (from === 'down' && settled !== drawnDice) { // the first look after a roll: the dice are still rocking
+      settled = drawnDice;
+      [...document.querySelectorAll('#dice .tum')].forEach((g, i) => { const d = cup.dice[i]; if (!d) return; const w = (i % 2 ? 1 : -1) * (2.2 + Math.random() * 1.6), k = a => `translate(0,${a < 0 ? -1.2 : 0}px) rotate(${d.r + a}deg)`; g.animate([{ transform: k(w), easing: 'ease-in-out' }, { transform: k(-w * .55), easing: 'ease-in-out' }, { transform: k(w * .22), easing: 'ease-in-out' }, { transform: k(0) }], { duration: 300 + i * 12, delay: 40 + i * 22, fill: 'backwards' }); });
+    }
+  } else { // back down over the dice: a quick drop and a soft thud
+    const ms = from === 'open' ? 170 : 130;
+    lifting = lift.animate([{ transform: start }, { transform: end }], { duration: ms, easing: 'cubic-bezier(.45,0,.85,.55)' });
+    press([[0, 1, 1], [.28, 1.02, .97], [.62, .996, 1.007], [1, 1, 1]], 190, ms - 10);
+  }
+}
+// The dice come out from under the cup: each drops, knocks the table twice and settles, turning and skidding less each time.
+function tumble(rise) {
+  const els = [...document.querySelectorAll('#dice .tum')], shown = [], run = ++flips, style = Table.me.bones;
+  if (els.length !== cup.dice.length) return;
+  const order = els.map((g, i) => i).sort((a, b) => cup.dice[b].y - cup.dice[a].y || a - b); // the nearest dice are out from under the rim first
+  const clear = y => { for (let k = 1; k < rise.length; k++) if (rise[k][1] <= y) { const [t0, y0] = rise[k - 1], [t1, y1] = rise[k]; return t0 + (t1 - t0) * (y - y0) / (y1 - y0); } return 0; }; // when the rim of the cup has risen this far
+  els.forEach((g, i) => {
+    const d = cup.dice[i], img = g.firstChild; if (!g.animate) return;
+    // each die lets go while the cup still hides it, and lands on its click: a longer fall starts higher, a short one is thrown down
+    const land = KNOCK + order.indexOf(i) * GAP, wait = Math.max(land - 230, Math.min(land - 110, clear(d.y - 34 + 44 - 425) - 10)), t1 = land - wait, own = G / 2 * t1 * t1 / 1e6, high = Math.min(46, Math.max(own, 31 + Math.random() * 7)), p = Math.min(1, own / high);
+    const FALL = `cubic-bezier(.333,${((1 - p) / 3).toFixed(3)},.667,${(1 - (1 + p) / 3).toFixed(3)})`;
+    const turn = (Math.random() < .5 ? -1 : 1) * (14 + Math.random() * 8), slide = Math.max(-7, Math.min(7, (180 - d.x) * .06)) + Math.random() * 2 - 1, k = .94 + Math.random() * .13, h1 = 13.5 + Math.random() * 2, h2 = 3.6 + Math.random();
+    const key = (x, y, r, sx, sy) => `translate(${x.toFixed(2)}px,${(y + (1 - sy) * 40).toFixed(2)}px) scale(${sx},${sy}) rotate(${(d.r + r).toFixed(2)}deg)`; // squashed against the table, not about its middle
+    const a = 22 * k, b = 112 * k, c = 20 * k, e = 62 * k, T = t1 + a + 2 * b + c + 2 * e + 46 * k;
+    let t = 0; const f = [], add = (ms, tf, easing) => { t += ms; f.push({ offset: Math.min(1, t / T), transform: tf, easing: easing || 'linear' }); };
+    add(0, key(slide, -high, turn, 1, 1), FALL); f[0].opacity = 0;
+    f.push({ offset: 1 / T, opacity: 1 });
+    add(t1, key(slide * .42, 0, turn * .44, 1, 1), 'ease-out');                 // first knock
+    add(a * .5, key(slide * .38, 0, turn * .4, 1.035, .945), 'ease-in');
+    add(a * .5, key(slide * .34, 0, turn * .36, 1, 1), UP);
+    add(b, key(slide * .2, -h1, turn * .18, .99, 1.01), DOWN);
+    add(b, key(slide * .08, 0, turn * .05, 1, 1), 'ease-out');                  // second knock
+    add(c * .5, key(slide * .06, 0, turn * .04, 1.016, .975), 'ease-in');
+    add(c * .5, key(slide * .04, 0, turn * .03, 1, 1), UP);
+    add(e, key(slide * .02, -h2, -turn * .03, 1, 1), DOWN);
+    add(e, key(0, 0, -turn * .012, 1.008, .99), 'ease-out');                    // and it settles
+    add(46 * k, key(0, 0, 0, 1, 1));
+    const an = g.animate(f, { duration: T, delay: wait, fill: 'backwards' });
+    // while it is in the air the die turns through its other poses, always the same face up (a number that changed in mid-air would look like a cheat); its own pose is back before it lands
+    const real = img.getAttribute('href'), turns = [1, 2].map(n => Looks.die(style, d.f, (d.v + n + (turn > 0 ? 0 : 1)) % 4)), set = h => { if (img.getAttribute('href') !== h) img.setAttribute('href', h); }, last = wait + t1 - 34, half = wait + (t1 - 34) / 2;
+    shown.push(() => { const ct = an.currentTime, on = an.playState === 'running' || an.playState === 'paused'; if (!on || ct == null || ct >= last) { set(real); return true; } if (ct >= wait) set(turns[ct < half ? 0 : 1]); });
+    set(turns[0]); an.onfinish = an.oncancel = () => set(real);
+  });
+  const watch = () => { if (run !== flips) return shown.forEach(f => f()); if (shown.map(f => f()).some(done => !done)) requestAnimationFrame(watch); }; if (shown.length) requestAnimationFrame(watch);
+}
 const myDie = f => Looks.die(Table.me.bones, f, 3);
 const preload = () => { for (let f = 1; f <= 6; f++) for (let i = 0; i < 4; i++) new Image().src = Looks.die(Table.me.bones, f, i); };
 function drawCup() {
@@ -90,10 +170,15 @@ function drawCup() {
   const p = cup.phase, out = cup.n === 0;
   $('#style').hidden = p !== 'ready' || shaking || (Table.on && ['open', 'pick'].includes(Table.t.phase));
   stage.classList.toggle('open', p === 'open' && !(Table.on && Table.t.phase === 'open' && viewed !== Table.t.rid)); stage.classList.toggle('peek', peeking);
-  stage.classList.toggle('shaking', shaking); stage.classList.toggle('idle', p === 'ready' && !shaking && !out);
+  const was = posed; stage.classList.toggle('shaking', shaking); stage.classList.toggle('idle', p === 'ready' && !shaking && !out);
   $('#cup').classList.toggle('reveal', Table.on && ['open', 'pick'].includes(Table.t.phase));
-  const dice = p === 'ready' ? '' : cup.dice.map((d, i) => `<g transform="translate(${d.x} ${d.y}) rotate(${d.r})"><image class="die" style="animation-delay:${.1 + i * .07}s" href="${Looks.die(Table.me.bones, d.f, d.v)}" x="${-DIE / 2}" y="${-DIE / 2}" width="${DIE}" height="${DIE}"/></g>`).join('');
-  if (dice !== drawnDice) $('#dice').innerHTML = drawnDice = dice; // redrawing would make the dice drop again
+  const dice = p === 'ready' ? '' : cup.dice.map(d => `<g transform="translate(${d.x} ${d.y})"><g class="tum" transform="rotate(${d.r})"><image class="die" href="${Looks.die(Table.me.bones, d.f, d.v)}" x="${-DIE / 2}" y="${-DIE / 2}" width="${DIE}" height="${DIE}"/></g></g>`).join('');
+  if (dice !== drawnDice) { // only ever rewritten when the dice change, so a redraw can't set them moving again
+    clearTimeout(sweep); drawnDice = dice;
+    if (!dice && was !== 'down' && was && !still()) sweep = setTimeout(() => { if (!drawnDice) $('#dice').innerHTML = ''; }, 200); // the cup comes down over them first
+    else $('#dice').innerHTML = dice;
+  }
+  pose();
   $('#dice').setAttribute('aria-label', p === 'open' || peeking ? cup.dice.map(d => d.f).join(', ') : '');
   $('#cupimg').setAttribute('aria-label', 'Dice cup');
   if (Table.on) return drawTableCup();

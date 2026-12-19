@@ -53,8 +53,8 @@
     <section id="cup">
       <div id="stage">
         <svg id="table" viewBox="0 0 360 440">
-          <defs><filter id="blur" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="11"/></filter></defs>
-          <ellipse id="shade" cx="184" cy="372" rx="148" ry="54" fill="#000" opacity=".6" filter="url(#blur)"/>
+          <defs><radialGradient id="soft"><stop offset="0"/><stop offset=".42" stop-opacity=".98"/><stop offset=".55" stop-opacity=".86"/><stop offset=".69" stop-opacity=".52"/><stop offset=".82" stop-opacity=".18"/><stop offset=".93" stop-opacity=".04"/><stop offset="1" stop-opacity="0"/></radialGradient></defs>
+          <ellipse id="shade" cx="184" cy="372" rx="204" ry="78" fill="url(#soft)" opacity=".6"/>
           <g id="dice"></g>
           <g id="lift"><g id="jig"><image id="cupimg" href="art/cup.webp" x="-20" y="50" width="400" height="400"/><g id="mark" transform="translate(-20 50)" aria-hidden="true"></g></g></g>
         </svg>

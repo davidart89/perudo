@@ -27,6 +27,7 @@ Play: https://davidart89.github.io/perudo/ (open it on a phone and follow the st
 - **Palifico with two left**: skipped by default, and a red note says so. A table switch (Score tab, and Rules) turns it on; it can’t change once a round has bids. Stored as `T.duel`, passed to `Rules.gameState(…, { duel })`.
 - **Seating**: each new game (`Table.deal` → `mixBots`) shuffles the bots in among the people; people keep their order round the table. Mid-round, the dice in play stay under the bid in small capitals.
 - **Bot pacing**: while a person is still in, a bot waits at least 2 s after any bid, so there’s time to call Perudo. When a bot starts the next round, the dice stay up 6 s first.
+- **Cup and dice motion** lives in `pose()`, `move()` and `tumble()` in `app.js`, plus the shake, slam and shadow rules in `style.css`. A move only starts when the cup changes pose (down, peek, open) or lands after a shake, never because the screen was redrawn. On “Perudo!” each die drops out from under the rim, knocks the table twice and settles; its first knock is timed to its click in `Sound.reveal`, so change `KNOCK` and `GAP` in `app.js` and the click times in `sound.js` together. Shake strength sets `--amp` on `#stage`. With “Reduce Motion” on, the cup and dice cross-fade instead.
 - `node test.js` checks the bidding and scoring rules.
 - To release a change, bump `VERSION` in `sw.js` and push. Open apps check for it and refresh themselves at a quiet moment, never mid-game.
 

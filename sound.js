@@ -141,9 +141,9 @@ const Sound = (() => {
       let t = .05; for (let i = 0; i < n + 3; i++) { play(clicks[Math.random() * 12 | 0], t, .8 * Math.pow(.8, i), rnd(.7, 1), 2300, rnd(-.4, .4)); t += rnd(.03, .08); }
     }),
     peek: safe(() => { swish(0, .2, 350, 1100, .3); play(clicks[3], .05, .14, .7, 1500); }),
-    cover: safe(() => { swish(0, .1, 900, 300, .1); thud(.07, 130, 60, .14, .35); }),
+    cover: safe(() => { swish(0, .1, 900, 300, .1); thud(.12, 130, 60, .14, .35); }), // the thud as the cup lands
     call: safe(() => { duck(2.6); for (const [t, p] of [[0, 1], [.13, 1], [.3, .7]]) { knock(t, p, .9); thud(t, 130, 48, .35, .8); } [220, 329.6, 440].forEach((f, i) => note(f, .32 + i * .03, .45)); }),
-    reveal: safe(n => { swish(0, .3, 300, 2200, .28); thud(.02, 95, 48, .5, .6); for (let i = 0; i < n; i++) play(clicks[i], .16 + i * .07, .6, .9 + i * .07, 6000, -.4 + i * .2); }),
+    reveal: safe(n => { swish(0, .3, 300, 2200, .28); thud(.02, 95, 48, .5, .6); for (let i = 0; i < n; i++) play(clicks[i], .24 + i * .045, .6, .9 + i * .07, 6000, -.4 + i * .2); }), // one click as each die lands: keep in step with KNOCK and GAP in app.js
     tap: safe(() => knock(0, 1.5, .4)),
     lose: safe(() => { knock(0, 1.1, .5); knock(.13, .75, .6); }),
     gone: safe(() => { knock(0, 1, .5); knock(.16, .76, .55); knock(.34, .52, .6); thud(.34, 90, 36, .7, .5); }),
