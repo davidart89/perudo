@@ -11,7 +11,7 @@ function chooseBots(linked) {
   Sound.init(); Sound.tap(); const s = $('#sheet'); s.classList.remove('high', 'look'); const K = Object.keys(Brain.BOTS), cap = linked ? Table.botRoom : Table.BOTS; // five bots at most, and eight seats with friends first
   let picked = (linked ? Table.bots : rivals).filter(k => Brain.BOTS[k]).slice(0, cap), many = Math.max(1, Math.min(store.get('surprise', 3), cap)), chip = '';
   const row = k => { const o = Brain.BOTS[k]; return `<button class="rival" role="checkbox" data-rival="${k}">${Looks.art(o.cup, o.mark)}<span>${o.name}<i>${o.level}</i><small>${o.about}</small></span></button>`; };
-  s.innerHTML = `<div class="pane pick" role="dialog" aria-modal="true" aria-label="${linked ? 'Add bots' : 'Play the bots'}"><div class="top"><h2>${linked ? 'Add bots' : 'Play the bots'}</h2><button class="icon" data-a="close" aria-label="Close">${svg('x')}</button></div>${linked ? '' : nameField('Guest') + lookRow() + '<h3 class="vs">Who’s at the table?</h3>'}<p class="dim">Fair dice for everyone. Bots can’t see yours, and they play to type.${linked ? ' Everyone taps their bids when bots play.' : ''}</p>
+  s.innerHTML = `<div class="pane pick" role="dialog" aria-modal="true" aria-label="${linked ? 'Add bots' : 'Play the bots'}"><div class="top"><h2>${linked ? 'Add bots' : 'Play the bots'}</h2><button class="icon" data-a="close" aria-label="Close">${svg('x')}</button></div>${linked ? '' : nameField('Guest') + lookRow() + rulesRow('Change', myRules) + '<h3 class="vs">Who’s at the table?</h3>'}<p class="dim">Fair dice for everyone. Bots can’t see yours, and they play to type.${linked ? ' Everyone taps their bids when bots play.' : ''}</p>
     <div class="quick" role="group" aria-label="Set a table">${[['easy', 'Easy table'], ['medium', 'Medium table'], ['hard', 'Hard table']].map(([k, l]) => `<button data-set="${k}" aria-pressed="false">${l}</button>`).join('')}</div>
     <div class="lucky"><div class="step" role="group" aria-label="How many bots"><button data-n="-1" aria-label="One fewer bot">−</button><b id="many"></b><button data-n="1" aria-label="One more bot">+</button></div><button class="btn" data-set="surprise" id="surprise" aria-pressed="false">Surprise me</button></div>
     <div class="rivals">${[...picked, ...K.filter(k => !picked.includes(k))].map(row).join('')}</div><div class="foot"><p id="botnote" aria-live="polite"></p><button class="btn main" id="sitdown"></button></div></div>`;
@@ -45,7 +45,7 @@ function chooseBots(linked) {
 }
 function sitBots(name) { // name: yours, the same one Play online uses; left empty you are Guest
     plan = { key: '' }; quip = ''; const seats = rivals.filter(k => Brain.BOTS[k]).slice(0, Table.BOTS).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]); // a new seating order each time
-    Table.versus(name, seats.map(k => { const o = Brain.BOTS[k]; return { id: 'bot-' + k, name: o.name, cup: o.cup, bones: o.bones, mark: o.mark }; }), { anyone: store.get('anyone', true), strict: store.get('strict', false), duel: store.get('duel', false), look: store.get('look', 'rosewood') });
+    Table.versus(name, seats.map(k => { const o = Brain.BOTS[k]; return { id: 'bot-' + k, name: o.name, cup: o.cup, bones: o.bones, mark: o.mark }; }), Object.assign({ look: store.get('look', 'rosewood') }, myRules)); // the Table rules chosen on the way in
 }
 function quitBots() { quip = ''; plan = { key: '' }; Table.leave(); } // after the Leave game sheet (leaveSheet in app.js)
 const after = (key, ms, act) => { plan = { key, at: Date.now() + ms, act }; };
@@ -68,7 +68,7 @@ function botsTurn() {
     if (waiting().length || (shaking && !linked)) return;
     const key = 'bid' + t.rid + t.bids.length, seat = turn(g);
     if (plan.key !== key) {
-      const last = lastBid(), see = i => ({ me: i, dice: Table.note(P[i].id).hand, left: g.left, bids: t.bids, strict: !!t.strict, palifico: g.palifico, turn: i === seat });
+      const last = lastBid(), see = i => ({ me: i, dice: Table.note(P[i].id).hand, left: g.left, bids: t.bids, strict: !!t.strict, palifico: g.palifico, turn: i === seat, ones: !!t.ones, same: !!t.same });
       if (last && anyone()) for (let i = 0; i < P.length; i++) { // someone out of turn may jump in
         const o = botOf(P[i].id); if (!o || i === seat || i === last.i || !g.left[i]) continue;
         if (Brain.decide(see(i), o, Math.random).call) return after(key, (1000 + Math.random() * 1200) * quick, () => Table.botCalls(P[i].id));

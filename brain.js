@@ -21,7 +21,7 @@
     tourist: { name: 'Rookie', cup: 'copper', bones: 'brass', mark: 'RKE', level: 'Easy', trait: 'Makes mistakes', about: 'New to the game. Good to learn on.', fear: .6, doubt: .02, noise: 0.48, trust: 0.3, bluff: .08, butt: .02, pace: 1.3,
       say: { bid: ['Is this how you do it?', 'A big number, yes?'], call: ['I say the word now? Perudo!', 'Perudo! Correct?'], lose: ['Is that good?', 'So I have fewer. Good?'], gloat: ['I did a thing!'], win: ['What did I win?'] } },
     gambler: { since: 2, name: 'Gambler', cup: 'oxblood', bones: 'red', mark: 'GMB', level: 'Medium', trait: 'Raises big', about: 'Raises big and hopes. Call the jumps.', fear: .55, doubt: -.1, noise: .08, trust: .2, bluff: .1, butt: .02, pace: .7, jump: .08,
-      say: { bid: ['Double it.', 'Fortune favours me.', 'Let it ride.', 'I’ve got a feeling.', 'Go big or go home.', 'The dice owe me.'], call: ['Even I wouldn’t.', 'Too rich for me.', 'I’ll take those odds.', 'No one’s that lucky.', 'I’ll bet against that.'], lose: ['Easy come.', 'Next one’s mine.', 'That was the warm-up.', 'Can’t win them all.', 'A minor setback.'], gloat: ['Pays to play.', 'House wins.', 'Never in doubt.', 'I’ll take that.', 'Luck? Skill.'], win: ['Told you I was due.', 'Cash me out.', 'Always bet on me.', 'And they said quit while ahead.', 'Same again tomorrow?'] } },
+      say: { bid: ['Double it.', 'Fortune favours me.', 'Let it ride.', 'I’ve got a feeling.', 'Go big or go home.', 'The dice owe me.'], call: ['Even I wouldn’t.', 'Too rich for me.', 'I’ll take those odds.', 'No one’s that lucky.', 'I’m calling that.'], lose: ['Easy come.', 'Next one’s mine.', 'That was the warm-up.', 'Can’t win them all.', 'A minor setback.'], gloat: ['Pays to play.', 'House wins.', 'Never in doubt.', 'I’ll take that.', 'Luck? Skill.'], win: ['Told you I was due.', 'Cash me out.', 'Always bet on me.', 'And they said quit while ahead.', 'Same again tomorrow?'] } },
     sheep: { since: 2, name: 'Sheep', cup: 'wood', bones: 'bone', mark: 'SHP', level: 'Easy', trait: 'Follows the face', about: 'Follows the last face and hardly ever calls.', fear: .65, doubt: -.06, noise: .1, trust: 1.1, bluff: 0, butt: 0, pace: 1.1, follow: .12,
       say: { bid: ['What they said, plus one.', 'Same again, please.', 'I’ll go with that.', 'If everyone else thinks so.', 'Sounds right to me.', 'Me too. One more.'], call: ['Sorry. Perudo. Sorry.', 'I think I have to. Perudo?', 'Is it rude to call?', 'Um. No?', 'Nobody else was going to.'], lose: ['I knew I shouldn’t have.', 'That’s what I get.', 'I should have followed.', 'Oh dear.', 'Back in line.'], gloat: ['Oh. I was right?', 'I didn’t mean to.', 'Sorry about that.', 'Was that all right?', 'Lucky guess.'], win: ['Oh! Was that me?', 'I just went along with it.', 'Everyone else left.', 'Does this mean I lead now?', 'I’d like to thank the others.'] } },
     sniper: { since: 2, name: 'Sniper', cup: 'black', bones: 'black', mark: 'SNP', level: 'Tough', trait: 'Calls out of turn', about: 'Quiet until you slip, then calls out of turn.', fear: 1.0, doubt: -.08, noise: .02, trust: .6, bluff: 0, butt: .95, aim: .24, pace: 1.2,
@@ -38,25 +38,28 @@
     for (let i = 0; i <= n; i++) { if (i >= k) s += t; t *= (n - i) / (i + 1) * p / (1 - p); } return Math.min(1, s);
   };
   const smooth = (n, p, k) => { const a = Math.floor(k), f = k - a; return f ? tail(n, p, a) * (1 - f) + tail(n, p, a + 1) * f : tail(n, p, a); };
-  // v: { me, dice, left, bids, strict, palifico, turn }, o: one of BOTS, rnd: random 0..1
+  // v: { me, dice, left, bids, strict, palifico, turn, ones, same }, o: one of BOTS, rnd: random 0..1
+  // ones, same: the table allows bids on ones, and the same number of dice with a higher face (rules.js). Left out, the house rules.
   function truth(v, o, b) { // how likely this bid is to hold, from where the bot sits
     const total = v.left.reduce((a, n) => a + n, 0), unseen = total - v.dice.length, own = R.count(v.dice, b.f, v.palifico), p = v.palifico || b.f === 1 ? 1 / 6 : 1 / 3;
     const believers = new Set(v.bids.filter(x => x.f === b.f && x.i !== v.me).map(x => x.i)).size;
     return smooth(unseen, p, Math.max(0, b.q - own - believers * o.trust * .8));
   }
   function decide(v, o, rnd) {
-    const total = v.left.reduce((a, n) => a + n, 0), last = v.bids[v.bids.length - 1] || null, rules = { strict: v.strict, palifico: v.palifico, total }, shake = () => (rnd() + rnd() - 1) * o.noise;
+    const total = v.left.reduce((a, n) => a + n, 0), last = v.bids[v.bids.length - 1] || null, rules = { strict: v.strict, palifico: v.palifico, total, ones: !!v.ones, same: !!v.same }, shake = () => (rnd() + rnd() - 1) * o.noise;
     const hot = (o.tilt || 0) * Math.max(0, 5 - v.dice.length), fear = Math.max(.15, o.fear - hot), doubt = o.doubt + hot * .15, bluff = o.bluff + hot * .3; // tilt: counts only their own lost dice
     const pLast = last ? truth(v, o, last) : 1, call = last ? .7 * (1 - pLast) - pLast + doubt + shake() : -9;
     if (!v.turn) return { call: !!last && last.i !== v.me && pLast < (o.aim || .16 + o.butt * .3) && rnd() < o.butt, close: false };
-    let best = null, score = -99; const top = last ? Math.min(total, last.q + (o.jump > 0 ? 3 : 2)) : Math.min(total, Math.ceil(total / 2) + 1);
-    for (let q = 1; q <= top; q++) for (let f = 2; f <= 6; f++) { // nobody bids on ones
-      const b = { q, f }; if (!R.canBid(last, b, rules).ok) continue;
+    // worth: a bid on ones counts double, so a raise is measured the same way whichever side of the ones it lands on
+    const worth = b => b.f === 1 && !v.palifico ? b.q * 2 : b.q, reach = o.jump > 0 ? 3 : 2;
+    let best = null, score = -99; const top = !last ? Math.min(total, Math.ceil(total / 2) + 1) : Math.min(total, (last.f === 1 && rules.ones && !v.palifico ? last.q * 2 : last.q) + reach);
+    for (let q = 1; q <= top; q++) for (const f of R.faces(rules)) { // only ever a bid the table's rules allow: at a house-rules table that means never on ones
+      const b = { q, f }; if (!R.canBid(last, b, rules).ok || (last && worth(b) > worth(last) + reach + 1)) continue; // and never a wild leap onto the ones
       const pT = truth(v, o, b), p = v.palifico || f === 1 ? 1 / 6 : 1 / 3, c = Math.min(.95, Math.max(.04, 1 - smooth(total, p, q - .4))); // c: how likely someone is to call it
       let s = c * pT * .5 - c * (1 - pT) * fear - .05 + shake();
       if (!last) s -= .05 * Math.abs(q - Math.max(1, Math.round(total * p * .7))); // open somewhere interesting
       if (bluff && !v.dice.includes(f) && f !== 1) s += bluff * (.3 + .4 * rnd());
-      if (o.jump && last) s += o.jump * (q - last.q - 1); if (o.follow && last && f === last.f) s += o.follow; if (o.favor && f === o.fav) s += o.favor; // only ever added to a bid the rules allow
+      if (o.jump && last) s += o.jump * Math.max(-1, Math.min(reach - 1, worth(b) - worth(last) - 1)); if (o.follow && last && f === last.f) s += o.follow; if (o.favor && f === o.fav) s += o.favor; // only ever added to a bid the rules allow
       if (s > score) { score = s; best = b; }
     }
     if (!best) return { call: !!last, close: false };

@@ -4,7 +4,7 @@ let tab = 'cup', typed = false;
 function go(t) {
   // iPhones offer "Undo Typing" when shaken after typing. A quick reload clears that.
   if (typed) { try { sessionStorage.setItem('tab', t); sessionStorage.setItem('browser', '1'); } catch (e) {} location.reload(); return; }
-  tab = t; peek(false); $('#confetti').hidden = true;
+  tab = t; peek(false); $('#confetti').hidden = true; ruleNote = '';
   for (const s of ['cup', 'score', 'rules']) $('#' + s).hidden = s !== t;
   document.querySelectorAll('nav button').forEach(b => b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   ({ cup: drawCup, score: drawScore, rules: drawRules })[t]();
@@ -74,11 +74,11 @@ function peek(on) {
 function remark() {
   const c = [0, 0, 0, 0, 0, 0, 0]; cup.dice.forEach(d => c[d.f]++);
   const best = Math.max(...c.slice(2)), n = cup.n, N = Rules.NAMES;
-  if (n === 1) return c[1] ? 'A lone ace. Respect.' : 'One die and a dream.';
-  if (c[1] === n) return 'All aces. Absolutely filthy.';
-  if (c[1] >= 3) return c[1] + ' aces. Filthy.';
-  if (n >= 4 && best + c[1] === n) return pick(['Every die counts. Nobody will believe it.', 'The perfect hand. Frame it.']);
-  if (best >= 3) return pick([best + ' ' + N[c.lastIndexOf(best)] + '. Strong.', 'A proper hand, that.']);
+  if (n === 1) return c[1] ? 'A single one. Respect.' : 'One die and a dream.';
+  if (c[1] === n) return 'All ones. Absolutely filthy.';
+  if (c[1] >= 3) return c[1] + ' ones. Filthy.';
+  if (n >= 4 && best + c[1] === n) return pick(['Every die counts. Nobody will believe it.', 'The perfect roll. Frame it.']);
+  if (best >= 3) return pick([best + ' ' + N[c.lastIndexOf(best)] + '. Strong.', 'A proper roll, that.']);
   if (n >= 4 && best === 1 && !c[1]) return pick(['Absolute rubbish.', 'Bluffing it was, then.']);
   return pick(['Cups up!', 'The truth comes out.', 'Count them up.']);
 }
@@ -169,6 +169,7 @@ function drawCup() {
   $('#ways').hidden = Table.on; // the three ways to play stay on the home screen whatever the cup is doing
   const p = cup.phase, out = cup.n === 0;
   $('#style').hidden = Table.on && (p !== 'ready' || shaking || ['open', 'pick'].includes(Table.t.phase));
+  const rc = $('#ruleschip'), rn = Table.on && Table.t.phase !== 'lobby' ? rulesName(rulesNow()) : ''; rc.hidden = !rn; if (rn && rc.textContent !== rn) { rc.textContent = rn; rc.setAttribute('aria-label', `Table rules: ${rn}`); } // which rules this table plays, in view all game
   stage.classList.toggle('open', p === 'open' && !(Table.on && Table.t.phase === 'open' && viewed !== Table.t.rid)); stage.classList.toggle('peek', peeking);
   const was = posed; stage.classList.toggle('shaking', shaking); stage.classList.toggle('idle', p === 'ready' && !shaking && !out);
   $('#cup').classList.toggle('reveal', Table.on && ['open', 'pick'].includes(Table.t.phase));
@@ -249,7 +250,7 @@ function drawStyle() { // update in place, so the rows keep their scroll positio
 // One Style sheet. Opened from another sheet (from), closing it goes back there.
 let styleFrom = null, draftName = null, draftCode = '';
 const lookRow = () => { const me = Table.me; return `<button class="lookrow" data-a="look" aria-label="Your look: ${Looks.cups[Looks.cup(me.cup)].name} cup, ${Looks.dice[Looks.bones(me.bones)]} dice, ${photoOn ? 'your photo' : Looks.tables[lookNow()]} table. Change"><span>Your look</span>${Looks.art(me.cup, me.mark)}<u><img src="${Looks.die(me.bones, 5, 0)}" alt=""></u><i style="background-image:url(${photoOn && photoSrc() ? photoUrl : `art/mini-${lookNow()}.webp`})"></i><b>Change</b></button>`; };
-function shut() { const back = styling() && styleFrom; styleFrom = null; if (back) back(); else $('#sheet').hidden = true; } // close the sheet, or step back from Style to the sheet it came from
+function shut() { const back = styling() ? styleFrom : ruling() ? rulesFrom : null; styleFrom = rulesFrom = null; if (back) back(); else $('#sheet').hidden = true; } // close the sheet, or step back from Style or Table rules to the sheet it came from
 function openStyle(from) {
   Sound.init(); Sound.tap(); const s = $('#sheet'); s.classList.remove('high'); s.classList.add('look'); styleFrom = from || null;
   s.innerHTML = `<div class="pane" role="dialog" aria-modal="true" aria-label="Style"><div class="top">${from ? `<button class="icon" data-a="close" aria-label="Back" style="margin-left:-10px">${svg('back')}</button>` : ''}<h2>Style</h2>${from ? '<button class="exit" data-a="close">Done</button>' : `<button class="icon" data-a="close" aria-label="Close">${svg('x')}</button>`}</div>
@@ -345,7 +346,7 @@ function drawScore(hit) {
   if (Table.on) return drawTableScore(); delete el.dataset.k;
   if (!game) {
     el.innerHTML = `<div class="card"><h2>Who’s playing?</h2><p class="dim">One phone keeps score. Enter names in the order you’re sitting. Or tap <b>Play online</b> up top to link everyone’s phones.</p><div style="margin-top:10px">${names.map((n, i) => `<div class="name"><span>${i + 1}</span><input value="${esc(n)}" data-i="${i}" placeholder="Name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" aria-label="Player ${i + 1}">${names.length > 2 ? `<button class="icon" data-a="del" data-i="${i}" aria-label="Remove player ${i + 1}">${svg('x')}</button>` : ''}</div>`).join('')}</div>
-    <div class="stack">${names.length < 8 ? '<button class="btn" data-a="add">Add player</button>' : ''}<button class="btn main" data-a="start">Start game</button><p class="center" id="err" role="alert">${esc(quip)}</p></div></div>${pastCard()}`;
+    ${rulesRow('Change', myRules)}<div class="stack">${names.length < 8 ? '<button class="btn" data-a="add">Add player</button>' : ''}<button class="btn main" data-a="start">Start game</button><p class="center" id="err" role="alert">${esc(quip)}</p></div></div>${pastCard()}`;
     return;
   }
   const s = soloGame(), P = game.players;
@@ -355,7 +356,7 @@ function drawScore(hit) {
     return;
   }
   const king = soloKing();
-  el.innerHTML = `<div class="toprow"><span></span><button class="exit" data-a="end">End game</button></div><div class="card status ${s.palifico ? 'pal' : ''}"><b>${s.total}</b><div><strong>${s.palifico ? 'Palifico! Ones aren’t wild.' : 'dice in play'}</strong>${s.starter == null ? 'Tap whoever loses a die.' : esc(P[s.starter]) + ' starts' + (s.palifico ? ' and sets the face.' : '.')} ${esc(quip)}</div></div>
+  el.innerHTML = `<div class="toprow"><span></span><button class="exit" data-a="end">End game</button></div><div class="card status ${s.palifico ? 'pal' : ''}"><b>${s.total}</b><div><strong>${s.palifico ? 'Palifico! Ones aren’t wild.' : 'dice in play'}</strong>${s.skip ? 'No palifico: only two players left. ' : ''}${s.starter == null ? 'Tap whoever loses a die.' : esc(P[s.starter]) + ' starts' + (s.palifico ? ' and sets the face.' : '.')} ${esc(quip)}</div></div>
   ${P.map((n, i) => `<button class="player ${s.starter === i ? 'next' : ''} ${hit === i ? 'hit' : ''}" data-p="${i}" ${s.left[i] ? '' : 'disabled'} aria-label="${esc(n)}, ${s.left[i]} dice. Tap to lose one."><span class="n">${esc(n)}${crownBy(n === king)}</span><span class="pips">${s.left[i] ? [0, 1, 2, 3, 4].map(k => `<i class="${k < s.left[i] ? '' : 'off'}"></i>`).join('') : 'Out'}</span></button>`).join('')}
   ${game.losses.length ? `<div class="row" style="margin-top:14px">${giveBack()}</div>` : ''}`;
 }
@@ -365,10 +366,12 @@ $('#score').addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; e.preventDefault();
   const all = [...document.querySelectorAll('.name input')], nx = all[all.indexOf(e.target) + 1]; nx ? nx.focus() : e.target.blur();
 });
-function begin(players) { game = { id: Date.now(), players, losses: [] }; quip = ''; store.set('game', game); }
+function begin(players) { game = { id: Date.now(), players, losses: [], duel: myRules.duel }; quip = ''; store.set('game', game); }
 $('#score').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; Sound.init(); wake();
+  if (b.dataset.rule) return ruleTap(b.dataset.rule);
   if (Table.on) return tableAction(b.dataset.a, b);
+  if (b.dataset.a === 'rules') return rulesSheet(null, 'mine');
   if (b.dataset.p) {
     const p = +b.dataset.p, n = game.players[p]; game.losses.push(p); store.set('game', game);
     const s = soloGame(); buzz(30);
@@ -409,16 +412,15 @@ function party() {
 /* ---------- linked table ---------- */
 let sel = null;
 const tableGame = () => Rules.gameState(Table.t.players, Table.t.ev.flat(), 5, { duel: Table.t.duel });
-const soloGame = () => Rules.gameState(game.players, game.losses, 5, { duel: store.get('duel', false) });
+const soloGame = () => Rules.gameState(game.players, game.losses, 5, { duel: game.duel != null ? game.duel : myRules.duel });
 const seatNo = () => Table.t.players.findIndex(p => p.id === Table.me.id);
 const starter = g => g.starter == null ? Table.t.first : g.starter;
 const lastBid = () => Table.t.bids[Table.t.bids.length - 1] || null;
-const bidRules = g => ({ strict: Table.t.strict, palifico: g.palifico, total: g.total });
+const bidRules = g => ({ strict: !!Table.t.strict, palifico: g.palifico, total: g.total, ones: !!Table.t.ones, same: !!Table.t.same });
 const turn = g => { const l = lastBid(); return l ? Rules.nextAlive(g.left, l.i) : starter(g); };
 const pluralDie = (q, f) => `<span class="bidbig" aria-label="${Rules.say(q, f)}">${q}<em>×</em><img src="${myDie(f)}" alt=""></span>`;
-const duelSwitch = on => `<button class="switch box" role="switch" aria-checked="${on}" data-a="duel" ${Table.on && Table.t.phase === 'roll' && Table.t.bids.length ? 'disabled' : ''}><span>Palifico with two left<small>${on ? 'On: palifico even when only two are left.' : 'Off: no palifico once only two are left.'}</small></span><i></i></button>`;
-const tapSwitch = more => (Table.local ? '' : `<button class="switch box" role="switch" aria-checked="${!!Table.t.tap}" data-a="tap" ${Table.bots.length ? 'disabled' : ''}><span>Bid in the app<small>${Table.bots.length ? 'Stays on while bots are playing.' : Table.t.tap ? 'Tap your bids. Works from anywhere.' : 'Off: bid out loud, same room or on a call.'}</small></span><i></i></button>`) + (Table.t.tap ? `<button class="switch box" role="switch" aria-checked="${anyone()}" data-a="anyone"><span>Anyone can call Perudo<small>${anyone() ? 'Any time, except on your own bid.' : 'Off: only the next player can call.'}</small></span><i></i></button>` : '') +
-  `<button class="switch box" role="switch" aria-checked="${!!Table.t.strict}" data-a="strict"><span>Strict faces<small>${Table.t.strict ? 'The face can never go down.' : 'Off: raise the number, pick any face.'}</small></span><i></i></button>` + (more ? duelSwitch(!!Table.t.duel) : '');
+// "Bid in the app" is how a table plays, not a rule, so it keeps its own switch beside the Table rules.
+const tapSwitch = () => Table.local ? '' : `<button class="switch box" role="switch" aria-checked="${!!Table.t.tap}" data-a="tap" ${Table.bots.length ? 'disabled' : ''}><span>Bid in the app<small>${Table.bots.length ? 'Stays on while bots are playing.' : Table.t.tap ? 'Tap your bids. Works from anywhere.' : 'Off: bid out loud, in the same room or over the phone.'}</small></span><i></i></button>`;
 const anyone = () => Table.t.anyone !== false;
 const mayCall = (g, i) => { const l = lastBid(); return !waiting().length && g.left[i] > 0 && (!Table.t.tap || (!!l && l.i !== i && (anyone() || turn(g) === i))); };
 // Whoever lost can move on straight away; otherwise the next round starts by itself after 3 seconds. After 15, anyone can, in case a phone has gone.
@@ -504,6 +506,9 @@ function onTable(old) {
   if (old && old !== t && old.room === t.room) {
     sel = null; if (t.rid !== old.rid) choice = null;
     const g = tableGame(), name = i => t.players[i].name, U = t.und && (!old.und || old.und.k !== t.und.k) && t.und.rid === t.rid && t.und.b === t.bids.length && t.und.e === t.ev.length ? t.und : null;
+    const plain = t.plain && (!old.plain || old.plain.k !== t.plain.k);
+    if (plain) tell(`${t.plain.who} needs the latest version for those rules, so bids are back to the house rules.`); // an older phone sat down (table.js)
+    else if (t.w !== Table.me.id && JSON.stringify(cleanRules(t)) !== JSON.stringify(cleanRules(old))) tell(`${(Table.note(t.w) || {}).name || 'Someone'} changed the table rules: ${rulesName(cleanRules(t))}.`);
     if (U) { // someone just used their undo: every phone says who, and what was taken back
       tell(undoNote(U)); Sound.pop(); buzz(30); choice = null; plan = { key: '' }; // the bots think again
       if (U.kind !== 'bid') { quip = 'Undone. Everyone rolls again.'; lastHand = null; hop = 'cup'; }
@@ -522,8 +527,8 @@ function onTable(old) {
     if (t.game) { const all = games, rest = all.filter(x => x.id !== t.game), was = all.find(x => x.id === t.game); if (g.winner != null) rest.push({ id: t.game, wid: t.players[g.winner].id, room: t.room, club: t.club || null, ended: was && was.winner === name(g.winner) ? was.ended : new Date().toISOString(), players: t.players.map(p => p.name), winner: name(g.winner), order: [g.winner, ...[...g.out].reverse()].map(name), linked: true }); if (g.winner != null || rest.length !== all.length) setGames(rest); }
   }
   dress(); if (undoing && $('#undoit') && !$('#sheet').hidden && !sameUndo(undoNow(), undoing)) lateUndo(); // the game moved on while the question was up
-  if (hop && hop !== tab && !typed) { const keep = !$('#confetti').hidden; go(hop); if (keep) $('#confetti').hidden = false; return; }
-  if (tab === 'cup' && !peeking && !shaking) drawCup(); if (tab === 'score') drawScore(); if (tab === 'rules' && old && old !== t && old.strict !== t.strict) drawRules();
+  if (hop && hop !== tab && !typed) { drawRuleCards(); const keep = !$('#confetti').hidden; go(hop); if (keep) $('#confetti').hidden = false; return; }
+  if (tab === 'cup' && !peeking && !shaking) drawCup(); if (tab === 'score') drawScore(); if (tab === 'rules') drawRules(); drawRuleCards();
 }
 const botsB = () => `<button class="btn" style="flex:none" data-a="bots">${Table.bots.length ? Table.bots.length === 1 ? '1 bot' : Table.bots.length + ' bots' : 'Add bots'}</button>`;
 function stuckOn(g) { // everyone is waiting for a phone that has gone: offer a way on
@@ -535,9 +540,9 @@ function drawTableCup() {
   const name = k => esc(P[k].name), big = (a, l, c) => `<button class="btn ${c || ''}" data-a="${a}">${l}</button>`;
   if (t.phase === 'lobby') {
     const h = Table.here(); say = `<span class="code" aria-label="Table code ${Table.code}">${Table.code}</span><small>${h.length > 1 ? 'At the table: ' + esc(list(h.map(p => p.name))) : 'Tell everyone the code. They tap Play online to join.'}</small>` + off;
-    b = tapSwitch() + lookRow() + `<div class="row">${botsB()}${h.length > 1 ? `<button class="btn main" data-a="deal">Start with ${Math.min(8, h.length)} players</button>` : '<p class="wait">Waiting for friends</p>'}</div>`;
-  } else if (g.winner != null) { const H = lastHand && lastHand.n === t.n - 1 ? lastHand : null; say = `${name(g.winner)} wins!<small>${H ? 'The last hand. ' + H.text : esc(quip)}</small>`;
-    b = backTo('standings', 'Standings') + (H ? `<div class="hand">${H.rows.map(([n, d]) => `<p><span>${esc(n)}</span><span class="pips">${d.map(f => `<i class="f ${f === 1 ? 'ace' : ''}">${f}</i>`).join('')}</span></p>`).join('')}</div>` : '') + (Table.local ? big('deal', 'Play again', 'main') : `<div class="row">${botsB()}${big('deal', 'Play again', 'main')}</div>`) + undoB(); }
+    b = tapSwitch() + rulesRow('Change') + lookRow() + `<div class="row">${botsB()}${h.length > 1 ? `<button class="btn main" data-a="deal">Start with ${Math.min(8, h.length)} players</button>` : '<p class="wait">Waiting for friends</p>'}</div>`;
+  } else if (g.winner != null) { const H = lastHand && lastHand.n === t.n - 1 ? lastHand : null; say = `${name(g.winner)} wins!<small>${H ? 'The last round. ' + H.text : esc(quip)}</small>`;
+    b = backTo('standings', 'Score') + (H ? `<div class="hand">${H.rows.map(([n, d]) => `<p><span>${esc(n)}</span><span class="pips">${d.map(f => `<i class="f ${f === 1 ? 'ace' : ''}">${f}</i>`).join('')}</span></p>`).join('')}</div>` : '') + (Table.local ? big('deal', 'Play again', 'main') : `<div class="row">${botsB()}${big('deal', 'Play again', 'main')}</div>`) + undoB(); }
   else if (t.phase === 'open' || t.phase === 'pick') {
     const all = shown(), miss = P.filter((p, k) => g.left[k] && !all[p.id]).map(p => p.name), c = [0, 0, 0, 0, 0, 0, 0]; Object.values(all).flat().forEach(f => c[f]++);
     const by = P.find(p => p.id === t.by);
@@ -546,7 +551,7 @@ function drawTableCup() {
     keepHand();
     b = (t.phase === 'open' ? `<div class="totals">${[1, 2, 3, 4, 5, 6].map(f => `<div class="${l && l.f === f ? 'on' : ''} ${f === 1 ? 'wild' + (g.palifico ? ' off' : '') : ''}" aria-label="${Rules.say(c[f], f)}${f === 1 ? (g.palifico ? ', not wild this round' : ', wild') : ''}"><b>${c[f]}</b><img src="${myDie(f)}" alt="">${f === 1 ? `<i>${g.palifico ? 'not wild' : 'wild'}</i>` : ''}</div>`).join('')}</div>` + (v ? `<p class="ask big">${v.loser === i ? 'You lose a die' : name(v.loser) + ' loses a die'}</p>` : grid ? '<p class="ask">Tap whoever lost a die</p>' : '') : '') +
       (!grid ? openButtons(g, i, h, v) : `<div class="who ${P.length > 4 || P.length === 3 ? 'many' : ''}">${P.map((p, k) => g.left[k] ? `<button class="btn" data-a="lose" data-i="${k}" data-rid="${t.rid}">${esc(p.name)}</button>` : '').join('')}</div>`);
-  } else if (Table.local && i >= 0 && !g.left[i]) { say = (bidLine(g) || 'You’re out.') + `<small>${lastBid() ? `${name(lastBid().i)}’s bid. ${name(turn(g))} is next.` : 'Watch them finish, or go again.'}</small>`; b = big('deal', 'New game', 'main'); }
+  } else if (Table.local && i >= 0 && !g.left[i]) { say = (bidLine(g) || 'You’re out.') + `<small>${lastBid() ? `${name(lastBid().i)}’s bid. ${name(turn(g))} is next.` : 'Watch them finish, or start a new game.'}</small>`; b = big('deal', 'New game', 'main'); }
   else if (i < 0) { const late = t.phase === 'roll' && !t.ev.length && !t.bids.length && P.length < 8; say = (bidLine(g) || (late ? 'They’ve just started' : 'Game in progress')) + `<small>${late ? 'You can still get in.' : 'You’re in the next one. Follow along on Score.'}</small>` + off; if (late) b = big('dealin', 'Deal me in', 'main'); }
   else if (!g.left[i]) { say = (bidLine(g) || 'You’re out.') + `<small>${lastBid() ? `${name(lastBid().i)}’s bid. ${name(turn(g))} is next.` : esc(quip) || 'You’re now in charge of drinks and loud opinions.'}</small>` + off; b = stuckOn(g); }
   else if (shaking) say = pick(['Shake it!', 'Give it some!', 'Wake them up!']);
@@ -571,7 +576,7 @@ const palTag = g => g.palifico ? '<b class="paltag">Palifico: ones aren’t wild
 // The count after a call, spelled out so anyone can check it: the real dice of that face, plus the wild ones.
 function sumUp(c, l, pal) {
   const own = c[l.f], wild = pal || l.f === 1 ? 0 : c[1], n = own + wild;
-  return { n, text: `${Rules.say(l.q, l.f)}: ${pal ? `${Rules.say(own, l.f)}. Palifico, so ones don’t count.` : `${Rules.say(own, l.f)} + ${wild} wild ${wild === 1 ? 'one' : 'ones'} = ${n}.`}` };
+  return { n, text: `${Rules.say(l.q, l.f)}: ${l.f === 1 ? `${Rules.say(own, 1)}${pal ? '.' : '. Ones only count as ones here.'}` : pal ? `${Rules.say(own, l.f)}. Palifico, so ones don’t count.` : `${Rules.say(own, l.f)} + ${wild} wild ${wild === 1 ? 'one' : 'ones'} = ${n}.`}` };
 }
 const bidLine = g => { const l = Table.t.tap && Table.t.phase === 'roll' && lastBid(); return l ? palTag(g) + pluralDie(l.q, l.f) + `<em class="inplay">${g.total} dice in play</em>` : ''; };
 function openButtons(g, i, h, v) {
@@ -584,12 +589,14 @@ function openButtons(g, i, h, v) {
   return (v ? '' : '<p class="ask">Whoever lost taps to start the next round</p>') + `<div class="row">${faces}${main}</div>`;
 }
 function bidPicker(g, peekB) {
-  const l = lastBid(), o = bidRules(g), low = l ? l.q + 1 : 1; if (!choice) choice = Rules.suggest(l, o, cup.dice.map(d => d.f));
-  if (!choice) return peekB + '<p class="ask">Nothing higher is possible. Call it!</p>';
-  const r = Rules.canBid(l, choice, o);
-  return `<div class="picker"><div class="step"><button data-a="q" data-d="-1" aria-label="Fewer dice" ${choice.q <= low ? 'disabled' : ''}>−</button><b>${choice.q}</b><button data-a="q" data-d="1" aria-label="More dice" ${choice.q >= g.total ? 'disabled' : ''}>+</button></div><div class="dfaces">${[2, 3, 4, 5, 6].map(f => `<button data-a="f" data-f="${f}" aria-pressed="${choice.f === f}" aria-label="${Rules.NAMES[f]}"><img src="${myDie(f)}" alt=""></button>`).join('')}</div></div>${r.ok ? '' : `<p class="ask">${r.why}</p>`}
+  const l = lastBid(), o = bidRules(g), fs = Rules.faces(o); if (!choice) choice = Rules.suggest(l, o, cup.dice.map(d => d.f));
+  if (!choice) return peekB + '<p class="ask">No higher bid is possible. Call Perudo!</p>';
+  const r = Rules.canBid(l, choice, o), low = lowest(l, choice.f, o); // minus stops at the fewest dice this table's rules allow on that face
+  return `<div class="picker ${fs.length > 5 ? 'six' : ''}"><div class="step"><button data-a="q" data-d="-1" aria-label="Fewer dice" ${choice.q <= low ? 'disabled' : ''}>−</button><b>${choice.q}</b><button data-a="q" data-d="1" aria-label="More dice" ${choice.q >= g.total ? 'disabled' : ''}>+</button></div><div class="dfaces">${fs.map(f => `<button data-a="f" data-f="${f}" aria-pressed="${choice.f === f}" aria-label="${Rules.NAMES[f]}"><img src="${myDie(f)}" alt=""></button>`).join('')}</div></div>${r.ok ? '' : `<p class="ask">${r.why}</p>`}
     <div class="row">${peekB}<button class="btn main" data-a="bid" data-rid="${Table.t.rid}" data-n="${Table.t.bids.length}" ${r.ok ? '' : 'disabled'}>Bid ${Rules.say(choice.q, choice.f)}</button></div>`;
 }
+// The fewest dice for a bid on this face; for a face that can't be bid at all right now, the fewest on any face.
+function lowest(l, f, o) { const m = Rules.least(l, f, o); return m != null ? m : Math.min(o.total, ...Rules.faces(o).map(k => Rules.least(l, k, o)).filter(n => n != null)); }
 let drawnScore = '';
 const keepRoom = s => Table.t.club ? `<p class="dim center" style="${s}">${Table.code} is your saved room. It’s under Play online on everyone’s phone.</p>` : `<button class="btn" style="width:100%;${s}" data-a="keep">Keep ${Table.code} as our room</button>`;
 function drawTableScore() {
@@ -606,7 +613,7 @@ function drawTableScore() {
   const H = t.phase === 'roll' && g.winner == null && lastHand && lastHand.n === t.n - 1 ? lastHand : null, pips = d => `<span class="pips">${d.map(f => `<i class="f ${f === 1 ? 'ace' : ''}">${f}</i>`).join('')}</span>`;
   const last = H ? `<div class="card bids last"><h3>Last round</h3>${H.bids.map(([n, b]) => `<p><span>${esc(n)}</span>${b}</p>`).join('')}${H.by ? `<p><span>${H.by}</span><b>Perudo!</b></p>` : ''}<p class="sum">${H.text} ${H.lost}</p><div class="hand">${H.rows.map(([n, d]) => `<p><span>${esc(n)}</span>${pips(d)}</p>`).join('')}</div></div>` : '';
   const bids = t.tap && t.bids.length ? `<div class="card bids"><h3>This round</h3>${t.bids.slice(-8).map(x => `<p><span>${esc(t.players[x.i].name)}</span>${Rules.say(x.q, x.f)}</p>`).join('')}${t.phase === 'open' && t.by ? `<p><span>${esc((t.players.find(p => p.id === t.by) || {}).name || '')}</span><b>Perudo!</b></p>` : ''}</div>` : '';
-  const html = `<div class="toprow">${t.phase === 'lobby' ? backTo('cup', 'Back to the table') : g.winner != null ? backTo('cup', 'Last hand') : t.phase === 'open' ? backTo('cup', 'Back to the count') : backTo('cup', 'Back to your cup')}<button class="exit" data-a="leave">${Table.local ? 'Leave game' : 'Leave table'}</button></div>` + top + rows.map(r => `<button class="player ${r.next && g.winner == null ? 'next' : ''} ${r.out ? 'faded' : ''}" data-a="sel" data-id="${esc(r.id)}">${Looks.small(r.id === Table.me.id ? Table.me.cup : (Table.note(r.id) || {}).cup)}<span class="n">${esc(r.name)}${crownBy(isKing(r))}${r.sub ? `<small>${r.sub}</small>` : ''}</span><span class="pips b-${Looks.bones(r.id === Table.me.id ? Table.me.bones : (Table.note(r.id) || {}).bones)}">${r.right}</span></button>${sel === r.id && r.id !== Table.me.id && !Table.local ? `<button class="btn hot" style="width:100%;margin-bottom:7px" data-a="kick" data-id="${esc(r.id)}">Remove ${esc(r.name)} from the table</button>` : ''}`).join('') + bids + last + (t.phase === 'open' || t.phase === 'pick' ? '' : `<div class="stack" style="margin-top:12px">${tapSwitch(true)}</div>`) + (tableFree() && !Table.local ? keepRoom('margin:12px 0 0') : '') + pastCard().replace('card past', 'card past gap') + foot;
+  const html = `<div class="toprow">${t.phase === 'lobby' ? backTo('cup', 'Back to the table') : g.winner != null ? backTo('cup', 'Last round') : t.phase === 'open' ? backTo('cup', 'Back to the count') : backTo('cup', 'Back to your cup')}<button class="exit" data-a="leave">${Table.local ? 'Leave game' : 'Leave table'}</button></div>` + top + rows.map(r => `<button class="player ${r.next && g.winner == null ? 'next' : ''} ${r.out ? 'faded' : ''}" data-a="sel" data-id="${esc(r.id)}">${Looks.small(r.id === Table.me.id ? Table.me.cup : (Table.note(r.id) || {}).cup)}<span class="n">${esc(r.name)}${crownBy(isKing(r))}${r.sub ? `<small>${r.sub}</small>` : ''}</span><span class="pips b-${Looks.bones(r.id === Table.me.id ? Table.me.bones : (Table.note(r.id) || {}).bones)}">${r.right}</span></button>${sel === r.id && r.id !== Table.me.id && !Table.local ? `<button class="btn hot" style="width:100%;margin-bottom:7px" data-a="kick" data-id="${esc(r.id)}">Remove ${esc(r.name)} from the table</button>` : ''}`).join('') + bids + last + (t.phase === 'open' || t.phase === 'pick' ? '' : `<div class="stack" style="margin-top:12px">${tapSwitch()}${tableFree() ? '' : rulesRow('See')}</div>`) + (tableFree() ? `<div class="card rcard"><h3>Table rules</h3>${rulesCard()}</div>` : '') + (tableFree() && !Table.local ? keepRoom('margin:12px 0 0') : '') + pastCard().replace('card past', 'card past gap') + foot;
   if (el.dataset.k !== 'table' || drawnScore !== html) { el.innerHTML = html; el.dataset.k = 'table'; } drawnScore = html;
 }
 function tableAction(a, b) {
@@ -626,20 +633,18 @@ function tableAction(a, b) {
   if (a === 'undo') { const u = undoNow(), d = b.dataset; if (u && sameUndo(u, { kind: d.k, rid: d.rid, b: +d.n, e: +d.e })) return undoSheet(u); return tab === 'score' ? drawScore() : drawCup(); } // the button was out of date: show what's true now
   if (a === 'leave') return leaveSheet();
   if (a === 'look') return openStyle(null);
+  if (a === 'rules') return rulesSheet(null);
   Sound.tap();
   if (a === 'past') { allPast = !allPast; return drawScore(); }
   if (a === 'keep') { if (tableFree()) { Sound.good(); Table.keep(); } return; }
   if (a === 'standings') return go('score');
   if (a === 'cup') return go('cup');
   if (a === 'q') { choice.q += +b.dataset.d; return drawCup(); }
-  if (a === 'f') { choice.f = +b.dataset.f; return drawCup(); }
+  if (a === 'f') { choice.f = +b.dataset.f; const m = Rules.least(lastBid(), choice.f, bidRules(tableGame())); if (m != null && choice.q < m) choice.q = m; return drawCup(); } // a face that needs more dice (coming off ones) starts at its minimum
   if (a === 'faces') return go('score');
   if (a === 'bots') { if (tableFree()) chooseBots(true); return; }
   if (a === 'skip') { sel = b.dataset.id; return go('score'); }
   if (a === 'tap') { if (Table.bots.length) return; store.set('tap', !t.tap); return Table.set({ tap: !t.tap, bids: [] }); }
-  if (a === 'strict') return Table.set({ strict: !t.strict });
-  if (a === 'duel') { if (t.phase === 'roll' && t.bids.length) return; store.set('duel', !t.duel); return Table.set({ duel: !t.duel }); }
-  if (a === 'anyone') { store.set('anyone', !anyone()); return Table.set({ anyone: !anyone() }); }
   if (a === 'sel') { sel = sel === b.dataset.id ? null : b.dataset.id; return drawScore(); }
   if (a === 'kick') { sel = null; Table.remove(b.dataset.id); return; }
 }
@@ -651,7 +656,7 @@ $('#pill').onclick = e => {
   if (Table.local) return leaveSheet(); if (!Table.on) return openOnline();
   if (e && e.target.closest && e.target.closest('.pl')) return leaveSheet();
   Sound.init(); Sound.tap(); const s = $('#sheet');
-  s.innerHTML = `<div class="pane center" role="dialog" aria-modal="true" aria-label="Table ${Table.code}">${sheetTop('Your table')}<div class="code">${Table.code}</div><p class="dim">Friends open Poesdo, tap <b>Play online</b> and type this code.</p><p class="dim" style="margin:10px 0 16px">Here now: ${esc(list((Table.here().length ? Table.here() : [Table.me]).map(p => p.name)))}</p><div class="stack">${navigator.share ? '<button class="btn main" data-a="sendcode">Send the code</button>' : ''}${tableFree() ? keepRoom('') : ''}<button class="btn" data-a="leave">Leave table</button></div></div>`;
+  s.innerHTML = `<div class="pane center" role="dialog" aria-modal="true" aria-label="Table ${Table.code}">${sheetTop('Your table')}<div class="code">${Table.code}</div><p class="dim">Friends open Poesdo, tap <b>Play online</b> and type this code.</p><p class="dim" style="margin:10px 0 16px">At the table: ${esc(list((Table.here().length ? Table.here() : [Table.me]).map(p => p.name)))}</p><div class="stack">${navigator.share ? '<button class="btn main" data-a="sendcode">Send the code</button>' : ''}${tableFree() ? keepRoom('') : ''}<button class="btn" data-a="leave">Leave table</button></div></div>`;
   s.classList.remove('look', 'high'); s.hidden = false;
 };
 // The one place that asks before leaving, and says what it costs. solo: ending the game on the phone that keeps score.
@@ -703,12 +708,12 @@ function undoNote(u) { // what every phone says after an undo
 }
 function tell(text) { const t = document.createElement('p'); t.className = 'note'; t.textContent = text; $('#toasts').append(t); while ($('#toasts').children.length > 2) $('#toasts').firstChild.remove(); setTimeout(() => t.remove(), 5000); } // a note from the table itself
 function openOnline() {
-  Sound.init(); Sound.tap(); const s = $('#sheet');
+  Sound.init(); Sound.tap(); const s = $('#sheet'); if (!newRules) newRules = cleanRules(Object.assign({}, myRules, { strict: false, duel: false })); // Strict faces and palifico with two left are opt-in for each new table
   s.innerHTML = `<div class="pane" role="dialog" aria-modal="true" aria-label="Play online">${sheetTop('Play online')}<p class="dim">Everyone’s phone joins one table, in the same room or miles apart. The app counts the dice and keeps score. You can add bots once you’re in.</p>
     ${nameField()}${lookRow()}
     ${roomList()}
     <div class="field">Got a code?<div class="row"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="000" autocomplete="off" aria-label="3-digit table code"><button class="btn main" data-a="join">Join</button></div></div>
-    <p id="joinerr" role="alert"></p><button class="btn main" id="openit" style="width:100%;margin-bottom:8px" data-a="open" hidden></button><button class="btn" style="width:100%" data-a="create">Start a new table</button></div>`;
+    <p id="joinerr" role="alert"></p><button class="btn main" id="openit" style="width:100%;margin-bottom:8px" data-a="open" hidden></button>${rulesRow('Change', newRules)}<button class="btn" style="width:100%;margin-top:8px" data-a="create">Start a new table</button></div>`;
   $('#code').value = draftCode; s.classList.remove('look'); s.classList.add('high'); s.hidden = false;
 }
 $('#online').onclick = openOnline;
@@ -734,14 +739,15 @@ async function seatMe(how, saved) {
   if (!name) { err.textContent = 'Add your name first.'; return $('#myname').focus(); }
   if (how === 'join' && code.length !== 3) { err.textContent = 'The code is 3 digits.'; return $('#code').focus(); }
   // Typing leaves iPhone's shake-to-undo armed. Clear it with a quick reload now, before connecting, not after.
-  if (typed) { let ok = false; try { sessionStorage.setItem('seat', JSON.stringify({ how, name, code, saved })); sessionStorage.setItem('browser', '1'); ok = true; } catch (e) {} if (ok) return location.reload(); }
+  if (typed) { let ok = false; try { sessionStorage.setItem('seat', JSON.stringify({ how, name, code, saved, rules: newRules })); sessionStorage.setItem('browser', '1'); ok = true; } catch (e) {} if (ok) return location.reload(); }
   Sound.init(); busy = true; document.querySelectorAll('#sheet .btn').forEach(b => b.disabled = true); err.textContent = how === 'join' ? `Finding table ${code}…` : how === 'open' ? `Opening ${code}…` : 'Setting the table…';
   const slow = setTimeout(() => { if (busy) err.textContent = 'Still looking. Slow connection…'; }, 6000);
-  const rules = { tap: store.get('tap', false), anyone: store.get('anyone', true), strict: false, duel: false, look: store.get('look', 'rosewood') };
+  const rules = Object.assign({ tap: store.get('tap', false), look: store.get('look', 'rosewood') }, newRules || cleanRules(Object.assign({}, myRules, { strict: false, duel: false })));
   let bad; try { bad = how === 'join' ? await Table.join(name, code) : how === 'open' ? await Table.enter(name, code, (saved || rooms.find(r => r.code === code) || {}).club, rules) : await Table.create(name, rules); } catch (e) { bad = 'That didn’t work. Try again.'; }
   clearTimeout(slow); busy = false; if (bad === 'cancel') return; document.querySelectorAll('#sheet .btn').forEach(b => b.disabled = false);
   if (bad) { Sound.bad(); err.textContent = bad; if (how === 'join' && bad.startsWith('No table')) { const o = $('#openit'); o.textContent = `Open ${code} as our room`; o.dataset.code = code; o.hidden = false; } return; }
-  Sound.good(); draftName = null; draftCode = ''; $('#sheet').hidden = true; go('cup');
+  if (how === 'create' && newRules) { myRules = newRules; store.set('rules', myRules); } // the rules of the last game this phone started are the ones offered next time
+  Sound.good(); draftName = null; draftCode = ''; newRules = null; $('#sheet').hidden = true; go('cup');
 }
 
 /* ---------- chat ---------- */
@@ -785,42 +791,102 @@ $('#chat').onclick = () => {
 };
 new MutationObserver(() => { const f = $('#typebox iframe'); if ($('#sheet').hidden && f) f.remove(); }).observe($('#sheet'), { attributes: true, attributeFilter: ['hidden'] });
 
+/* ---------- table rules ---------- */
+// The rules a table plays. Our house rules are the default; a table can change any of them, or switch them all off for the standard
+// rules. One card (rulesCard) shows them wherever a game is set up: the bots chooser, Play online, the lobby and the Score tab
+// between games. In the shared table they are plain fields, so a phone on any version reads the ones it knows:
+//   ones: bids on ones allowed. same: same number of dice with a higher face allowed. (both off = house rules; table.js keeps them off around older phones)
+//   anyone: anyone can call, not only the next player. strict: the face can't go down. duel: palifico even with two players left.
+//   book: "House rules" was switched off as a whole. Only for show; it counts only while the other five still spell the standard book.
+const RK = ['ones', 'same', 'anyone', 'strict', 'duel'], HOUSE = { book: false, ones: false, same: false, anyone: true, strict: false, duel: false }, BOOK = { book: true, ones: true, same: true, anyone: false, strict: false, duel: false };
+const cleanRules = r => { r = r || {}; const x = { ones: !!r.ones, same: !!r.same, anyone: r.anyone !== false, strict: !!r.strict, duel: !!r.duel }; x.book = !!r.book && RK.every(k => x[k] === BOOK[k]); return x; };
+// Each switch: field, name, the line when on, the line when off. The first two are on when their field is off.
+const RULES = [['ones', 'No bids on ones', 'Ones are wild, so nobody bids on them.', 'Off: you can bid on ones. Half the dice to switch to ones, double plus one to switch back.'],
+  ['same', 'Every bid needs more dice', 'The number of dice always goes up, on any face.', 'Off: the same number of dice is fine if the face is higher.'],
+  ['anyone', 'Anyone can call', 'Anyone can call Perudo, except on their own bid.', 'Off: only the next player can call Perudo.'],
+  ['strict', 'Strict faces', 'The face can never go down.', 'Off: raise the number of dice and pick any face.'],
+  ['duel', 'Palifico with two left', 'Palifico even when only two players are left.', 'Off: no palifico once only two players are left.']];
+const BOOKSAYS = ['You can bid on ones: half the dice to switch to ones, double plus one to switch back.', 'Raise the number of dice, or keep it and raise the face.', 'Only the next player can call Perudo.', 'No palifico once only two players are left.'];
+const ruleOn = (r, k) => k === 'ones' || k === 'same' ? !r[k] : !!r[k];
+const rulesName = r => r.book ? 'Standard rules' : RK.every(k => r[k] === HOUSE[k]) ? 'House rules' : 'Custom rules';
+// myRules: this phone's own choice, used against the bots and when one phone keeps score. newRules: the table about to be started online.
+let myRules = cleanRules(store.get('rules', null) || { anyone: store.get('anyone', true), strict: store.get('strict', false), duel: store.get('duel', false) }), newRules = null, rulesFrom = null, rulesFor = 'mine', ruleNote = '';
+const ruling = () => !$('#sheet').hidden && !!$('#sheet .trules');
+const drafting = () => !Table.on && !!newRules && !$('#sheet').hidden && (!!$('#code') || (ruling() && rulesFor === 'new')); // setting up a new online table
+const rulesNow = () => Table.on ? cleanRules(Table.t) : drafting() ? newRules : myRules;
+const rulesFree = () => !Table.on || tableFree(); // at a table the rules only change between games
+const rulesRow = (verb, r) => { const n = rulesName(r || rulesNow()); return `<button class="lookrow rulesrow" data-a="rules" aria-label="Table rules: ${n}. ${verb}"><span>Table rules</span><em>${n}</em><b>${verb}</b></button>`; };
+function rulesCard(r) {
+  r = r || rulesNow(); const free = rulesFree(), sw = (k, on, t, line) => `<button class="switch" role="switch" aria-checked="${on}" data-rule="${k}" ${free ? '' : 'disabled'}><span>${t}<small>${line}</small></span><i></i></button>`;
+  return `<div class="trules ${r.book ? 'book' : ''}">${sw('house', !r.book, 'House rules', r.book ? 'Off: this table plays the standard rules.' : 'Our own way to play. Change any rule below.')}${r.book ? `<ul>${BOOKSAYS.map(l => `<li>${l}</li>`).join('')}</ul>` : `<div class="subs">${RULES.map(([k, t, on, off]) => sw(k, ruleOn(r, k), t, ruleOn(r, k) ? on : off)).join('')}</div>`}<p class="rnote" role="alert">${free ? ruleNote : 'The rules can change between games.'}</p></div>`;
+}
+function drawRuleCards(r) { // in place, keeping the switch that was tapped in focus
+  document.querySelectorAll('.trules').forEach(el => { const at = document.activeElement, k = at && el.contains(at) ? at.dataset.rule : '', box = el.parentNode; el.outerHTML = rulesCard(r); const b = k && box.querySelector(`[data-rule="${k}"]`); if (b) try { b.focus({ preventScroll: true }); } catch (e) {} });
+  if (tab === 'cup' && Table.on) { const c = $('#ruleschip'), n = rulesName(rulesNow()); if (!c.hidden && c.textContent !== n) c.textContent = n; }
+}
+// Table rules as their own sheet, like Style: opened from another sheet (from), Done goes back there.
+function rulesSheet(from, set) {
+  Sound.init(); Sound.tap(); const s = $('#sheet'); s.classList.remove('high', 'look'); rulesFrom = from || null; rulesFor = set || 'mine'; ruleNote = '';
+  const r = Table.on ? cleanRules(Table.t) : rulesFor === 'new' && newRules ? newRules : myRules;
+  const why = Table.on ? Table.local ? rulesFree() ? 'For your games against the bots.' : '' : rulesFree() ? 'For everyone at this table. Anyone here can change them between games.' : Table.t.tap ? '' : 'Bids are out loud at this table, so the app uses these for palifico and the bid checker.'
+    : rulesFor === 'new' ? 'For the table you start. Anyone there can change them between games.' : $('#sitdown') ? 'For your games against the bots.' : 'With one phone keeping score the bids are out loud, so the app uses these for palifico and the bid checker.';
+  s.innerHTML = `<div class="pane" role="dialog" aria-modal="true" aria-label="Table rules"><div class="top">${from ? `<button class="icon" data-a="close" aria-label="Back" style="margin-left:-10px">${svg('back')}</button>` : ''}<h2>Table rules</h2>${from ? '<button class="exit" data-a="close">Done</button>' : `<button class="icon" data-a="close" aria-label="Close">${svg('x')}</button>`}</div>${why ? `<p class="dim">${why}</p>` : ''}${rulesCard(r)}</div>`;
+  s.hidden = false;
+}
+function ruleTap(k) { // a switch on the card: House rules as a whole, or one rule
+  const r = rulesNow(); if (!rulesFree()) return; const patch = k === 'house' ? Object.assign({}, r.book ? HOUSE : BOOK) : { [k]: !r[k], book: false };
+  const keep = () => { myRules = cleanRules(Object.assign({}, myRules, patch)); store.set('rules', myRules); };
+  if (Table.on) { // the table tells every phone, and this one redraws when it hears itself (onTable)
+    if (!Table.rules(patch)) { Sound.bad(); ruleNote = 'Everyone needs the latest version for this rule.'; return drawRuleCards(); } // someone here is on 2.7 or older (table.js)
+    ruleNote = ''; Sound.tap(); if (Table.local) keep(); return;
+  }
+  if (drafting()) newRules = cleanRules(Object.assign({}, newRules, patch)); else keep(); Sound.tap(); drawRuleCards(rulesNow()); // a new online table's rules are remembered once it is started (seatMe)
+  if (tab === 'score') drawScore(); if (tab === 'rules') drawRules();
+}
+$('#ruleschip').onclick = () => rulesSheet(null);
+
 /* ---------- rules ---------- */
-let version = '', strict = store.get('strict', false), bidPal = false, A = { q: 3, f: 4 }, B = { q: 4, f: 3 };
-const isStrict = () => Table.on ? !!Table.t.strict : strict;
+// Instructions only: how to play, the bid checker, the house rules by name and what the standard rules do differently. The switches live on the Table rules card.
+let version = '', bidPal = false, A = { q: 3, f: 4 }, B = { q: 4, f: 3 };
+const checkerRules = () => { const r = rulesNow(); return { strict: r.strict, palifico: bidPal, ones: r.ones, same: r.same }; };
 function drawRules() {
-  const strict = isStrict();
-  const bid = (k, v, l) => `<div class="bid" role="group" aria-label="${l}"><span class="dim" style="width:100%">${l}</span><div class="step"><button data-k="${k}" data-d="-1" aria-label="Fewer" ${v.q <= 1 ? 'disabled' : ''}>−</button><b>${v.q}</b><button data-k="${k}" data-d="1" aria-label="More" ${v.q >= 40 ? 'disabled' : ''}>+</button></div><div class="faces">${[2, 3, 4, 5, 6].map(f => `<button data-k="${k}" data-f="${f}" aria-pressed="${v.f === f}" aria-label="${Rules.NAMES[f]}">${f}</button>`).join('')}</div></div>`;
-  const r = Rules.checkBid(A, B, { strict, palifico: bidPal });
+  const R = rulesNow(), o = checkerRules(), fs = Rules.faces(o); if (!R.ones) { if (A.f === 1) A.f = 2; if (B.f === 1) B.f = 2; }
+  const bid = (k, v, l) => `<div class="bid" role="group" aria-label="${l}"><span class="dim" style="width:100%">${l}</span><div class="step"><button data-k="${k}" data-d="-1" aria-label="Fewer" ${v.q <= 1 ? 'disabled' : ''}>−</button><b>${v.q}</b><button data-k="${k}" data-d="1" aria-label="More" ${v.q >= 40 ? 'disabled' : ''}>+</button></div><div class="faces">${fs.map(f => `<button data-k="${k}" data-f="${f}" aria-pressed="${v.f === f}" aria-label="${Rules.NAMES[f]}">${f}</button>`).join('')}</div></div>`;
+  const r = Rules.checkBid(A, B, o);
   const sw = (a, on, t, s) => `<button class="switch" role="switch" aria-checked="${on}" data-a="${a}"><span>${t}<small>${s}</small></span><i></i></button>`;
+  // The tutorial's "How to play" button (stage 7) belongs in the heading of the first card.
   $('#rules').innerHTML = `
-  <div class="card"><h2>Is that bid legal?</h2>${bid('A', A, 'Last bid')}${bid('B', B, 'New bid')}
-    <div class="verdict ${r.ok ? '' : 'no'}" aria-live="polite"><b>${Rules.say(A.q, A.f)} → ${Rules.say(B.q, B.f)}: ${r.ok ? 'legal' : 'not legal'}</b>${r.why}</div>
-    <div style="margin-top:12px">${sw('pal', bidPal, 'Palifico round', 'Ones aren’t wild and the face is locked.')}</div></div>
-  <div class="card">${sw('duel', Table.on ? !!Table.t.duel : store.get('duel', false), Table.on ? 'Palifico with two left at this table' : 'Palifico with two left', 'Off by default: palifico is skipped once only two players are left.')}</div>
-  <div class="card">${sw('strict', strict, Table.on ? 'Strict faces at this table' : 'Strict faces', strict ? 'On: the face can never go down.' : 'Off, our house rule: raise the number of dice and you can switch to any face.')}</div>
   <div class="card"><h2>How to play</h2><ul>
     <li>Everyone starts with five dice. Shake, slam, and peek at your own.</li>
-    <li>Bid on how many dice of one face there are <b>under all the cups</b>, like “six fours”. Ones are wild, so they count as any face, and nobody bids on them.</li>
-    <li>Going round the table, raise the bid or call <b>Perudo</b> if you don’t believe it. By default anyone but the bidder can call it at any time; with “Bid in the app” on, a switch limits it to the next player.</li>
-    <li>On Perudo, all cups lift. If there are at least as many as the bid, the doubter loses a die. If there are fewer, the bidder does.</li>
-    <li>Whoever lost the die starts the next round. If that knocked them out, the next player round starts.</li>
+    <li>Bid on how many dice of one face there are <b>under all the cups</b>, like “six fours”. Ones are wild: they count as any face.</li>
+    <li>Going round the table, raise the bid or call <b>Perudo</b> if you don’t believe it.</li>
+    <li>On Perudo, all cups lift. If there are at least as many as the bid, the caller loses a die. If there are fewer, the bidder does.</li>
+    <li>Whoever lost the die starts the next round. If that knocked them out, the next player starts.</li>
     <li>Last one with dice wins.</li></ul></div>
-  <div class="card"><h2>Raising a bid</h2><ul>
-    <li><b>Every bid needs more dice</b> than the last one. Three fours → three fives is not allowed.</li>
-    <li><b>Face:</b> ${strict ? 'same or higher. Three fours → four fives.' : 'any face you like. Three fours → four threes is fine.'}</li>
-    <li><b>Ones:</b> wild, so nobody bids on them.</li></ul></div>
-  <div class="card"><h2>Palifico</h2><p>The first time someone drops to one die, the next round is palifico. They start and choose the face. Nobody can change it, only raise the number, and ones aren’t wild. The app shows it all round. It’s skipped when only two players are left, and the app says so, unless “Palifico with two left” is on.</p></div>
+  <div class="card"><h2>Is that bid legal?</h2><p class="dim using">${Table.on ? 'Checked against this table’s rules' : 'Checked against your table rules'}: <b>${rulesName(R)}</b>.</p>${bid('A', A, 'Last bid')}${bid('B', B, 'New bid')}
+    <div class="verdict ${r.ok ? '' : 'no'}" aria-live="polite"><b>${Rules.say(A.q, A.f)} → ${Rules.say(B.q, B.f)}: ${r.ok ? 'legal' : 'not legal'}</b>${r.why}</div>
+    <div style="margin-top:12px">${sw('pal', bidPal, 'Palifico round', 'Ones aren’t wild and the face is locked.')}</div></div>
+  <div class="card"><h2>House rules</h2><p>Every new table starts with these. <b>Table rules</b>, where you start a game and between games, changes any of them.</p><ul>
+    <li><b>No bids on ones.</b> Ones are wild, so nobody bids on them.</li>
+    <li><b>Every bid needs more dice</b> than the last, on any face. Three fours → four threes is fine. Three fours → three fives is not.</li>
+    <li><b>Anyone can call</b> Perudo at any time, except on their own bid.</li>
+    <li><b>Strict faces</b> is off. On, the face can never go down.</li>
+    <li><b>Palifico with two left</b> is off. On, there is palifico even when only two players are left.</li></ul></div>
+  <div class="card"><h2>Palifico</h2><p>The first time someone drops to one die, the next round is palifico. They start and choose the face. Nobody can change it, only raise the number of dice, and ones aren’t wild. The app shows it all round. It’s skipped when only two players are left, and the app says so.</p></div>
+  <div class="card"><h2>Standard rules</h2><p>Switch House rules off in <b>Table rules</b> to play the standard rules instead. They differ in three ways:</p><ul>
+    <li><b>You can bid on ones.</b> Switching to ones takes half the dice, rounded up: six fours → three ones. Switching back takes double plus one: three ones → seven of any face. Nobody opens on ones, except in palifico.</li>
+    <li><b>The same number of dice is fine if the face is higher:</b> three fours → three fives.</li>
+    <li><b>Only the next player can call</b> Perudo.</li></ul></div>
   <p class="dim center" style="font-size:13px;padding:4px 10px;-webkit-user-select:text;user-select:text">Music by Kevin MacLeod (incompetech.com), shortened to loop: Bossa Antigua, Backbay Lounge, Cool Vibes, Fiddles McGinty, Tiki Bar Mixer. Licensed under Creative Commons: By Attribution 4.0, creativecommons.org/licenses/by/4.0</p>
   <p class="dim center" id="about" style="font-size:13px;padding:4px 10px"></p>`;
   const about = v => { const el = $('#about'); if (el) el.textContent = `${v ? `Poesdo version ${v}. ` : ''}${Sound.repairs()}`; }; about(version);
   if (!version && window.caches) caches.keys().then(ks => { const top = ks.map(k => k.match(/^perudo-(\d+)(?:-v([\d.]+))?/)).filter(Boolean).sort((a, b) => b[1] - a[1])[0]; version = top ? top[2] || top[1] : ''; about(version); }).catch(() => {});
 }
 $('#rules').onclick = e => {
-  const b = e.target.closest('button'); if (!b) return; Sound.init(); const d = b.dataset, was = Rules.checkBid(A, B, { strict: isStrict(), palifico: bidPal }).ok;
+  const b = e.target.closest('button'); if (!b) return; Sound.init(); const d = b.dataset, was = Rules.checkBid(A, B, checkerRules()).ok;
   if (d.k) { const v = d.k === 'A' ? A : B; if (d.d) v.q += +d.d; if (d.f) v.f = +d.f; }
-  if (d.a === 'pal') bidPal = !bidPal; if (d.a === 'duel') { if (Table.on) { if (!(Table.t.phase === 'roll' && Table.t.bids.length)) Table.set({ duel: !Table.t.duel }); } else store.set('duel', !store.get('duel', false)); } if (d.a === 'strict') { if (Table.on) Table.set({ strict: !Table.t.strict }); else { strict = !strict; store.set('strict', strict); } }
-  const now = Rules.checkBid(A, B, { strict: isStrict(), palifico: bidPal }).ok; Sound[now === was ? 'tap' : now ? 'good' : 'bad'](); drawRules();
+  if (d.a === 'pal') bidPal = !bidPal;
+  const now = Rules.checkBid(A, B, checkerRules()).ok; Sound[now === was ? 'tap' : now ? 'good' : 'bad'](); drawRules();
 };
 
 /* ---------- header, share, install ---------- */
@@ -847,6 +913,8 @@ $('#sheet').onclick = e => {
   if (b && b.dataset.a === 'forget') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Sure?'; return; } rooms = rooms.filter(r => r.club !== b.dataset.club); store.set('rooms', rooms); b.closest('.row').remove(); return; }
   if (b && b.dataset.a === 'keep') { if (Table.on && tableFree()) { Sound.good(); Table.keep(); $('#pill').onclick(); } return; }
   if (e.target === s) return shut(); if (!b) return; const a = b.dataset.a; if (styling() && a !== 'close') return restyle(b);
+  if (b.dataset.rule) return ruleTap(b.dataset.rule);
+  if (a === 'rules') { if (busy) return; return $('#sitdown') ? rulesSheet(() => chooseBots(false), 'mine') : rulesSheet(openOnline, 'new'); } // Table rules, from the bots chooser or Play online
   if (a === 'look') { if (busy) return; return openStyle($('#sitdown') ? () => chooseBots(false) : openOnline); } // Your look, from the bots chooser or Play online
   if (a === 'leave') return leaveSheet();
   if (a === 'undoit') { const u = undoing; undoing = null; s.hidden = true; if (!Table.on || !Table.undo(u)) lateUndo(); return; } // the table has the last word
@@ -901,6 +969,6 @@ let first = 'cup', skip = false; try { first = sessionStorage.getItem('tab') || 
 drawSound(); drawPill(); drawChat(); Table.onSay(m => heardSay(m, false, !!botOf(m.id))); Table.onChange(onTable); Table.history(() => Table.on ? giveGames() : [], takeGames); Table.resume(); if (Table.on) syncCup(); dress(); go(first); if (!installed && !skip) showInstall();
 try { // carry on joining after the quick reload
   const p = JSON.parse(sessionStorage.getItem('seat') || 'null'); sessionStorage.removeItem('seat');
-  if (p && !Table.on) { $('#pill').onclick(); $('#myname').value = p.name; $('#code').value = p.code; if (p.how === 'open') $('#openit').dataset.code = p.code; seatMe(p.how, p.saved); }
+  if (p && !Table.on) { if (p.rules) newRules = cleanRules(p.rules); $('#pill').onclick(); $('#myname').value = p.name; $('#code').value = p.code; if (p.how === 'open') $('#openit').dataset.code = p.code; seatMe(p.how, p.saved); }
 } catch (e) {}
 preload();

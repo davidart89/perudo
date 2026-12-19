@@ -91,7 +91,7 @@ const Table = (() => {
   };
   const sendT = () => T && !local() && Net.send('table', T, true);
   function sendMe(extra) {
-    if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name || 'Guest', cup: me.cup, mark: me.mark, bones: me.bones, bots: 2, dim: document.hidden ? 1 : 0, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
+    if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name || 'Guest', cup: me.cup, mark: me.mark, bones: me.bones, bots: 2, rules: 1, dim: document.hidden ? 1 : 0, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
     P[me.id] = mine; if (!local()) Net.send('p/' + me.id, mine, true);
   }
   function put(patch) { // change the shared table and tell everyone
@@ -129,6 +129,15 @@ const Table = (() => {
     if (!d || !Array.isArray(d.games)) return; if (!seat || !T) { early = d; return; }
     if (T.club ? d.club === T.club || d.room === T.room : d.room === T.room) if (logs.put(d.games)) setTimeout(sendLog, 500 + Math.random() * 3000); // they’re missing some of ours
   }
+  // Table rules (since 2.8). T.ones: bids on ones are allowed. T.same: the same number of dice with a higher face is allowed. Both left out
+  // or false are the house rules, which is all a phone on 2.7 or older knows, so those two only ever stand while every phone at the table
+  // says `rules: 1` in its note. An older phone sitting down puts the table back on the house rules for bids (T.plain says who, for a note on
+  // every phone). T.book only remembers that "House rules" was switched off as a whole; the rules themselves are always the plain fields.
+  const behind = () => here().filter(p => !isBot(p.id) && !(p.rules >= 1));
+  function tidy() {
+    if (!seat || !T || local() || !(T.ones || T.same)) return; const old = behind(); if (!old.length) return;
+    const first = here().find(p => !isBot(p.id) && p.rules >= 1 && (p.id === me.id || !api.away(p.id))); if (first && first.id === me.id) put({ ones: false, same: false, book: false, plain: { k: uid(), who: old[0].name } });
+  }
   let heard = new Set(), onSay = () => {}, said = 0;
   function seated() { const d = early; early = null; sentLog = 0; if (d) readLog(d); Net.send('hi', {}, false); sendLog(); changed(T); }
   function note(sub, d, kept) {
@@ -147,11 +156,12 @@ const Table = (() => {
       const old = T; T = d; store.set('table', T);
       if (T.kicked.includes(tag({ id: me.id, joined: seat.joined }))) return drop('You were removed from the table.');
       if (moved) sendMe(); changed(old); if (seat && T.closed && !going) put({ closed: false }); // someone shut it while this phone was asleep
+      if (seat) tidy();
     } else if (sub.startsWith('p/') && d && d.id === sub.slice(2) && d.id !== me.id && typeof d.name === 'string') {
       const was = P[d.id]; if (was && was.ts >= d.ts) return;
       if (isBot(d.id) && seat && T && T.keeper === me.id && was && was.joined === d.joined) { was.ts = d.ts; return sendBot(was); } // the last keeper hasn't heard yet
       P[d.id] = d; d.dimAt = d.dim ? (was && was.dimAt) || Date.now() : 0; d.name = d.name.slice(0, 16); d.seen = kept ? Math.min(Date.now(), d.ts) : Date.now(); // go by our own clock, theirs may be off
-      if (seat) changed(T);
+      if (seat) { changed(T); tidy(); }
     }
   }
   let lost = '', going = false; // going: on the way out, so don’t reopen the table
@@ -169,15 +179,15 @@ const Table = (() => {
   });
   function sit(code, room, host) { const j = Date.now(); seat = { code, room, joined: j }; mine = null; store.set('seat', seat); }
   const here = () => Object.values(P).filter(p => T && p.room === T.room && !p.left && (!isBot(p.id) || local() || seatOf(p)) && !T.kicked.includes(tag(p)) && (p.id === me.id || Date.now() - p.seen < 10 * 60e3)).sort((a, b) => a.joined - b.joined || (a.id < b.id ? -1 : 1));
-  setInterval(() => { if (!seat) return; if (Date.now() - T.ts > LIFE) return drop('That table has finished.'); sendMe(); sendT(); crew(); changed(T); }, 10000);
+  setInterval(() => { if (!seat) return; if (Date.now() - T.ts > LIFE) return drop('That table has finished.'); sendMe(); sendT(); crew(); changed(T); tidy(); }, 10000);
   const back = () => { if (document.hidden && seat && !local()) sendMe(); if (!document.hidden && seat && !local()) { Net.wake(); sendMe(); } };
   addEventListener('pageshow', back);
   document.addEventListener('visibilitychange', back);
   addEventListener('online', () => seat && !local() && Net.wake());
   const unique = ps => { const used = {}; return ps.map(p => { let n = p.name, k = 2; while (used[n.toLowerCase()]) n = p.name.slice(0, 13) + ' ' + k++; used[n.toLowerCase()] = 1; return { id: p.id, name: n }; }); }; // two Bens become Ben and Ben 2
   const setName = n => { me.name = n; store.set('me', me); };
-  const blank = (room, rules, club) => ({ ver: 4, n: 0, room, phase: 'lobby', rid: uid(), players: [], ev: [], bids: [], by: null, first: 0, game: null, kicked: [], closed: false, tap: rules.tap, anyone: rules.anyone, strict: rules.strict, duel: !!rules.duel, look: rules.look, club: club || null });
-  return {
+  const blank = (room, rules, club) => ({ ver: 4, n: 0, room, phase: 'lobby', rid: uid(), players: [], ev: [], bids: [], by: null, first: 0, game: null, kicked: [], closed: false, tap: rules.tap, anyone: rules.anyone, strict: rules.strict, duel: !!rules.duel, ones: !!rules.ones, same: !!rules.same, book: !!rules.book, look: rules.look, club: club || null });
+  const api = {
     get on() { return !!seat; }, get t() { return T; }, get code() { return seat && seat.code; }, get me() { return me; }, get local() { return local(); }, get up() { return local() || Net.up(); }, get lost() { return lost; },
     here, note: id => { const p = P[id]; return p && T && p.room === T.room ? p : null; },
     away: id => id !== me.id && !local() && (!P[id] || P[id].left || Date.now() - P[id].seen > 35000 || (!!P[id].dimAt && Date.now() - P[id].dimAt > 35000)), // gone, or still connected but put away
@@ -240,9 +250,11 @@ const Table = (() => {
     mixBots(ps) { const out = ps.filter(p => !isBot(p.id)), bots = ps.filter(p => isBot(p.id)); for (let k = bots.length - 1; k > 0; k--) { const j = rand(k + 1); [bots[k], bots[j]] = [bots[j], bots[k]]; } bots.forEach(b => out.splice(rand(out.length + 1), 0, b)); return out; },
     deal() { const h = here(), people = h.filter(p => !isBot(p.id)).slice(0, 8), spare = h.filter(p => isBot(p.id)).slice(0, Math.min(this.BOTS, 8 - people.length)), ps = this.mixBots(unique(h.filter(p => people.includes(p) || spare.includes(p)).map(p => ({ id: p.id, name: p.name })))); round({ game: Date.now(), players: ps, ev: [], first: rand(ps.length), undos: [], und: null, die: null }); }, // a new game gives everyone their undo back
     set(patch) { put(patch); },
+    get behind() { return !local() && !!seat && !!T && behind().length > 0; }, // someone here is on a version from before the table rules
+    rules(patch) { if ((patch.ones || patch.same) && this.behind) return false; put(patch); return true; }, // the two newer rules need every phone to know them
     bid(i, q, f) { // the last word: only the player whose turn it is, and only a bid that beats the one before it on this table
       if (T.phase !== 'roll') return false; const g = Rules.gameState(T.players, T.ev.flat(), 5, { duel: T.duel }), last = T.bids[T.bids.length - 1] || null, now = last ? Rules.nextAlive(g.left, last.i) : g.starter == null ? T.first : g.starter;
-      if (i !== now || !g.left[i] || !Rules.canBid(last, { q, f }, { strict: !!T.strict, palifico: g.palifico, total: g.total }).ok) return false;
+      if (i !== now || !g.left[i] || !Rules.canBid(last, { q, f }, { strict: !!T.strict, palifico: g.palifico, total: g.total, ones: !!T.ones, same: !!T.same }).ok) return false;
       put({ bids: [...T.bids, { i, q, f }] }); return true;
     },
     rolled(rid) { sendMe({ rid, rolled: true, dice: null }); },
@@ -284,4 +296,5 @@ const Table = (() => {
       await new Promise(r => setTimeout(r, 250)); going = false; drop('');
     }
   };
+  return api;
 })();
