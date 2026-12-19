@@ -9,7 +9,7 @@ $('#versus').onclick = () => chooseBots(false);
 function chooseBots(linked) {
   Sound.init(); Sound.tap(); const s = $('#sheet'); s.classList.remove('high', 'look'); let picked = linked ? Table.bots : rivals;
   const room = linked ? Math.max(0, 8 - Table.here().filter(p => !Table.isBot(p.id)).length) : 8;
-  s.innerHTML = `<div class="pane" role="dialog" aria-modal="true" aria-label="${linked ? 'Add bots' : 'Play the bots'}"><div class="top"><h2>${linked ? 'Add bots' : 'Who’s at the table?'}</h2><button class="icon" data-a="close" aria-label="Close">${svg('x')}</button></div><p class="dim">Fair dice for everyone. Bots can’t see yours, and they play to type.${linked ? ' Everyone taps their bids when bots play.' : ''}</p>
+  s.innerHTML = `<div class="pane" role="dialog" aria-modal="true" aria-label="${linked ? 'Add bots' : 'Play the bots'}"><div class="top"><h2>${linked ? 'Add bots' : 'Play the bots'}</h2><button class="icon" data-a="close" aria-label="Close">${svg('x')}</button></div>${linked ? '' : nameField('Guest') + lookRow() + '<h3 class="vs">Who’s at the table?</h3>'}<p class="dim">Fair dice for everyone. Bots can’t see yours, and they play to type.${linked ? ' Everyone taps their bids when bots play.' : ''}</p>
     ${Object.keys(Brain.BOTS).map(k => { const o = Brain.BOTS[k]; return `<button class="rival" role="checkbox" data-rival="${k}">${Looks.art(o.cup, '')}<span>${o.name}<i>${o.level}</i><small>${o.about}</small></span></button>`; }).join('')}<button class="btn main" id="sitdown" style="width:100%;margin-top:14px"></button></div>`;
   const draw = () => { s.querySelectorAll('.rival').forEach(b => { const on = picked.includes(b.dataset.rival); b.setAttribute('aria-checked', on); b.disabled = linked && !on && picked.length >= room; }); const n = picked.length, go = $('#sitdown');
     if (linked) { go.disabled = !n && !Table.bots.length; go.textContent = n ? `Play with ${n === 1 ? Brain.BOTS[picked[0]].name : n + ' bots'}` : Table.bots.length ? 'Play without bots' : 'Pick at least one'; }
@@ -17,16 +17,18 @@ function chooseBots(linked) {
   s.querySelectorAll('.rival').forEach(b => { b.onclick = () => { const k = b.dataset.rival; picked = picked.includes(k) ? picked.filter(x => x !== k) : [...picked, k]; if (!linked) store.set('rivals', rivals = picked); Sound.tap(); draw(); }; });
   $('#sitdown').onclick = e => {
     e.stopPropagation(); s.hidden = true; if (linked) { if (Table.on && tableFree()) { Sound.good(); Table.seatBots(picked.slice(0, room)); } return; }
-    arm(); plan = { key: '' }; quip = ''; const seats = rivals.map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]); // a new seating order each time
-    Table.versus(Table.me.name, seats.map(k => { const o = Brain.BOTS[k]; return { id: 'bot-' + k, name: o.name, cup: o.cup, bones: o.bones, mark: o.mark }; }), { anyone: store.get('anyone', true), strict: store.get('strict', false), duel: store.get('duel', false), look: store.get('look', 'rosewood') });
+    const name = $('#myname').value.trim().slice(0, 16); draftName = null;
+    // Typing leaves iPhone's shake-to-undo armed. Clear it with a quick reload, then sit down.
+    if (typed) { let ok = false; try { sessionStorage.setItem('versus', name); sessionStorage.setItem('browser', '1'); ok = true; } catch (x) {} if (ok) return location.reload(); }
+    arm(); sitBots(name);
   };
   draw(); s.hidden = false;
 }
-function leaveBots() {
-  Sound.init(); Sound.tap(); const s = $('#sheet'); s.classList.remove('high', 'look');
-  s.innerHTML = `<div class="pane center" role="dialog" aria-modal="true" aria-label="Leave game"><div class="top"><h2>Leave the bots to it?</h2><button class="icon" data-a="close" aria-label="Close">${svg('x')}</button></div><p class="dim" style="margin:6px 0 16px">This game won’t be saved. Leave to play with friends instead.</p><div class="stack"><button class="btn hot" data-a="leavebots">Leave game</button><button class="btn" data-a="close">Keep playing</button></div></div>`;
-  s.querySelector('[data-a=leavebots]').onclick = e => { e.stopPropagation(); s.hidden = true; quip = ''; plan = { key: '' }; Table.leave(); }; s.hidden = false;
+function sitBots(name) { // name: yours, the same one Play online uses; left empty you are Guest
+    plan = { key: '' }; quip = ''; const seats = rivals.map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]); // a new seating order each time
+    Table.versus(name, seats.map(k => { const o = Brain.BOTS[k]; return { id: 'bot-' + k, name: o.name, cup: o.cup, bones: o.bones, mark: o.mark }; }), { anyone: store.get('anyone', true), strict: store.get('strict', false), duel: store.get('duel', false), look: store.get('look', 'rosewood') });
 }
+function quitBots() { quip = ''; plan = { key: '' }; Table.leave(); } // after the Leave game sheet (leaveSheet in app.js)
 const after = (key, ms, act) => { plan = { key, at: Date.now() + ms, act }; };
 const holds = id => { const n = Table.note(id); return !!n && n.rid === Table.t.rid && Array.isArray(n.hand); }; // this phone has the bot's dice for this round
 const thrown = n => Array.from({ length: n }, () => 1 + rand(6));
@@ -68,3 +70,4 @@ function botsTurn() {
   if (!h.left && (quick !== 1 || Date.now() - up.full >= 6000) && ((tab === 'cup' && $('#sheet').hidden) || (linked && h.any))) Table.lose(v.loser); // 6 s to take in the dice when a bot starts the next round
 }
 setInterval(botsTurn, 120);
+try { const n = sessionStorage.getItem('versus'); sessionStorage.removeItem('versus'); if (n != null && !Table.on && rivals.length) sitBots(n); } catch (e) {} // carry on sitting down after the quick reload

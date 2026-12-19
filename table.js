@@ -206,7 +206,7 @@ const Table = (() => {
     onSay(f) { onSay = f; },
     say(text) { text = String(text).trim().slice(0, 120); if (!seat || !T || !text || Date.now() - said < 600) return ''; said = Date.now(); Net.send('say', { k: uid(), id: me.id, room: T.room, text }, false); return text; },
     versus(name, bots, rules) { // sit down with the bots
-      if (name) setName(name); const j = Date.now(); Net.close(); seat = { code: '', room: 'bots', joined: j, local: true }; store.set('seat', seat); mine = null; T = null; P = {};
+      if (name != null) setName(name); const j = Date.now(); Net.close(); seat = { code: '', room: 'bots', joined: j, local: true }; store.set('seat', seat); mine = null; T = null; P = {};
       bots.forEach((b, k) => { P[b.id] = Object.assign({}, b, { room: 'bots', joined: j + 1 + k, ts: j, seen: 9e15 }); }); store.set('bots', P);
       put(blank('bots', Object.assign({}, rules, { tap: true }))); sendMe(); changed(null); this.deal();
     },

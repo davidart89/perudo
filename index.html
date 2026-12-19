@@ -37,6 +37,7 @@
   <symbol id="i-crown" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 7.5l4.6 3.8L12 4.5l4.4 6.8L21 7.5 19.4 18H4.6zM4.8 19.2h14.4V21H4.8z"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11.5H11L6.5 20.5v-4H4z"/></symbol>
   <symbol id="i-bot" viewBox="0 0 24 24"><path d="M5 9h14v10H5zM12 9V5M9.5 16h5M2.5 12.5v3M21.5 12.5v3"/><g fill="currentColor" stroke="none"><circle cx="12" cy="4" r="1.5"/><circle cx="9" cy="12.7" r="1.2"/><circle cx="15" cy="12.7" r="1.2"/></g></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c0-3.2 2.6-5.3 6-5.3s6 2.1 6 5.3M15.6 5.8a2.8 2.8 0 110 5.4M17.2 14.5c2.3.5 3.8 2.3 3.8 5"/></symbol>
   <symbol id="i-score" viewBox="0 0 24 24"><path d="M4 6h9M4 12h13M4 18h6M20 4.5v15"/></symbol>
   <symbol id="i-rules" viewBox="0 0 24 24"><path d="M6 3.5h12v17H6zM9 8h6M9 12h6M9 16h3.5"/></symbol>
 </svg>
@@ -60,11 +61,15 @@
         </svg>
       </div>
       <button id="chat" class="float" hidden aria-label="Chat"><svg aria-hidden="true"><use href="#i-chat"/></svg>Chat<i hidden></i></button>
-      <button id="versus" class="float" hidden><svg aria-hidden="true"><use href="#i-bot"/></svg>Play the bots</button>
       <button id="style" class="float" hidden><svg aria-hidden="true"><use href="#i-style"/></svg>Style</button>
       <div id="controls">
         <p id="say" aria-live="polite"></p>
         <div id="buttons"></div>
+        <div id="ways" role="group" aria-label="Ways to play" hidden>
+          <button id="mine" aria-current="true" aria-label="Just my dice. In person. This phone is only your cup."><svg aria-hidden="true"><use href="#i-cup"/></svg><span>Just my dice<small>In person. This phone is only your cup.</small></span></button>
+          <button id="online" aria-label="Play online. Friends, bots or both. Share a 3-digit code."><svg aria-hidden="true"><use href="#i-people"/></svg><span>Play online<small>Friends, bots or both. Share a 3-digit code.</small></span></button>
+          <button id="versus" aria-label="Play the bots. On your own. Nothing leaves this phone."><svg aria-hidden="true"><use href="#i-bot"/></svg><span>Play the bots<small>On your own. Nothing leaves this phone.</small></span></button>
+        </div>
       </div>
     </section>
     <section id="score" hidden></section>
