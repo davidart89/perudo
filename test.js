@@ -1,5 +1,5 @@
 // node test.js
-const assert = require('assert'), { checkBid, canBid, suggest, faces, least, count, nextAlive, gameState } = require('./rules.js');
+const assert = require('assert'), { checkBid, canBid, suggest, faces, least, count, nextAlive, gameState, won, canCalza } = require('./rules.js');
 const t = (q, f, Q, F, want, o) => assert.equal(checkBid({ q, f }, { q: Q, f: F }, o).ok, want, `${q}x${f} > ${Q}x${F} ${JSON.stringify(o || {})}`);
 const S = { strict: true }, P = { palifico: true };
 t(3, 4, 4, 3, true); t(3, 4, 4, 3, false, S); t(3, 4, 4, 5, true, S); t(3, 4, 4, 4, true, S);
@@ -47,13 +47,14 @@ assert(!canBid(null, { q: 2, f: 1 }, mix(O, ONES)).ok); assert(!canBid(null, { q
 for (const o of [{}, ONES, SAME, BOOK, mix(BOOK, P)]) { assert(canBid(null, { q: 1, f: 2 }, mix(O, o)).ok); assert(!canBid(null, { q: 11, f: 2 }, mix(O, o)).ok); assert(!canBid({ q: 9, f: 2 }, { q: 11, f: 2 }, mix(O, o)).ok, 'never more than the dice in play'); }
 // every mix, every pair of bids, against the rules written out longhand
 const longhand = (c, n, o) => {
-  if (n.f === 1 && !o.ones) return false; if (o.palifico) return n.f === c.f && n.q > c.q;
+  if (n.f === 1 && !o.ones) return false; if (o.palifico && !(o.free && n.f !== c.f)) return n.f === c.f && n.q > c.q;
+  if (o.palifico) return n.q > c.q ? !(o.strict && n.f < c.f) : n.q === c.q && !!o.same && n.f > c.f; // on their last die, at a table that allows it: a new face needs more dice (strict faces: never a lower face), or the same number with a higher face where that is allowed; ones aren't wild, so no halving or doubling
   if (o.ones && c.f !== 1 && n.f === 1) return n.q >= Math.ceil(c.q / 2); if (o.ones && c.f === 1 && n.f !== 1) return n.q >= c.q * 2 + 1;
   if (n.q === c.q) return !!o.same && n.f > c.f; if (n.q < c.q) return false; return !(o.strict && n.f < c.f);
 };
 let mixes = 0;
-for (const ones of [false, true]) for (const same of [false, true]) for (const strict of [false, true]) for (const palifico of [false, true]) {
-  const o = { ones, same, strict, palifico, total: 12 }; mixes++;
+for (const ones of [false, true]) for (const same of [false, true]) for (const strict of [false, true]) for (const palifico of [false, true]) for (const free of palifico ? [false, true] : [false]) {
+  const o = { ones, same, strict, palifico, free, total: 12 }; mixes++;
   for (let q = 1; q <= 9; q++) for (let f = ones ? 1 : 2; f <= 6; f++) {
     for (let Q = 1; Q <= 12; Q++) for (let F = 1; F <= 6; F++) assert.equal(checkBid({ q, f }, { q: Q, f: F }, o).ok, longhand({ q, f }, { q: Q, f: F }, o), `${q}x${f} > ${Q}x${F} ${JSON.stringify(o)}`);
     // the bid offered first is always legal, and when there is none, nothing is; the minus button's stop for each face is the true minimum
@@ -62,7 +63,7 @@ for (const ones of [false, true]) for (const same of [false, true]) for (const s
     for (let F = 1; F <= 6; F++) { const m = least({ q, f }, F, o), mine = any.filter(b => b.f === F).map(b => b.q); assert.equal(m, mine.length ? Math.min(...mine) : null, `least ${F} after ${q}x${f} ${JSON.stringify(o)}`); }
   }
 }
-assert.equal(mixes, 16);
+assert.equal(mixes, 24);
 assert.deepEqual(faces({}), [2, 3, 4, 5, 6]); assert.deepEqual(faces(ONES), [2, 3, 4, 5, 6, 1]);
 assert.deepEqual(suggest({ q: 3, f: 4 }, mix(O, SAME)), { q: 3, f: 5 }); assert.deepEqual(suggest({ q: 3, f: 6 }, mix(O, SAME)), { q: 4, f: 6 }); assert.deepEqual(suggest({ q: 3, f: 4 }, mix(O, SAME, P)), { q: 4, f: 4 });
 assert.deepEqual(suggest({ q: 3, f: 4 }, mix(O, ONES)), { q: 4, f: 4 }); assert.deepEqual(suggest({ q: 10, f: 6 }, mix(O, ONES)), { q: 5, f: 1 }); assert.deepEqual(suggest({ q: 3, f: 1 }, mix(O, BOOK)), { q: 4, f: 1 }); assert.equal(suggest({ q: 10, f: 1 }, mix(O, BOOK)), null);
@@ -73,14 +74,52 @@ assert.equal(count([1, 1, 4, 4, 5], 1), 2); assert.equal(count([1, 1, 4, 4, 5], 
 g = gameState(['a', 'b', 'c'], [0, 0, 0, 0], 5, { duel: true }); assert(g.palifico && !g.skip);
 g = gameState(['a', 'b'], [0, 0, 0, 0]); assert(!g.palifico && g.skip); g = gameState(['a', 'b'], [0, 0, 0, 0], 5, { duel: true }); assert(g.palifico && !g.skip);
 g = gameState(['a', 'b'], [0, 0, 0, 0, 1], 5, { duel: true }); assert(!g.palifico, 'one round only');
+// ---- "One-die players can change the face": in a palifico round, only for the bidder on their last die (free), in every mix with strict faces ----
+const F = { palifico: true, free: true };
+t(2, 3, 3, 5, true, F); t(2, 3, 3, 2, true, F); t(2, 3, 2, 5, false, F); t(2, 3, 2, 3, false, F); t(2, 3, 3, 3, true, F); t(2, 3, 1, 6, false, F); t(2, 3, 3, 1, false, F); // more dice on any face; never ones at a house-rules table
+t(2, 3, 3, 5, true, mix(F, S)); t(2, 3, 3, 2, false, mix(F, S)); t(2, 3, 3, 3, true, mix(F, S)); t(2, 3, 2, 5, false, mix(F, S)); // strict faces: the new face can't be lower
+t(2, 3, 2, 5, true, mix(F, SAME)); t(2, 3, 2, 2, false, mix(F, SAME)); t(2, 3, 3, 2, true, mix(F, SAME)); t(2, 3, 3, 2, false, mix(F, SAME, S)); t(2, 3, 2, 5, true, mix(F, SAME, S)); // the same number with a higher face, where the table allows that
+t(4, 3, 5, 1, true, mix(F, ONES)); t(4, 3, 2, 1, false, mix(F, ONES)); t(2, 1, 3, 4, true, mix(F, ONES)); t(2, 1, 5, 4, true, mix(F, ONES)); t(2, 1, 2, 4, false, mix(F, ONES)); t(4, 3, 5, 1, false, mix(F, ONES, S)); // ones aren't wild in palifico: just the lowest face, no halving or doubling
+t(2, 3, 3, 5, false, P); t(3, 4, 3, 5, false, { free: true }); // without palifico, or without the last die, nothing changes
+assert.deepEqual(suggest({ q: 2, f: 3 }, mix(O, F)), { q: 3, f: 3 }); assert.equal(least({ q: 2, f: 3 }, 6, mix(O, F)), 3); assert.equal(least({ q: 2, f: 3 }, 6, mix(O, P)), null); assert.equal(least({ q: 2, f: 3 }, 6, mix(O, F, SAME)), 2);
+// ---- Calza: a die won back is won(seat) in the list of losses ----
+const C3 = ['a', 'b', 'c']; assert.equal(won(0), -1); assert.equal(won(2), -3);
+g = gameState(C3, [1, won(1)]); assert.deepEqual(g.left, [5, 5, 5]); assert.equal(g.starter, 1, 'exactly right: a die back, and the caller starts'); assert.equal(g.total, 15);
+g = gameState(C3, [won(2)]); assert.deepEqual(g.left, [5, 5, 5], 'at five already: nothing changes'); assert.equal(g.starter, 2, 'but the caller still starts');
+g = gameState(C3, [0, won(0), won(0), won(0)]); assert.deepEqual(g.left, [5, 5, 5], 'never above five');
+g = gameState(C3, [1, 1]); assert.deepEqual(g.left, [5, 3, 5]); assert.equal(g.starter, 1, 'not exact (over or under): the caller loses a die like any loser, and starts');
+g = gameState(C3, [1, 1, 1, 1, 1]); assert.equal(g.left[1], 0); assert.equal(g.starter, 2, 'the caller is out: the next player starts'); assert.deepEqual(g.out, [1]);
+g = gameState(C3, [1, 1, 1, 1, 1, won(1)]); assert.equal(g.left[1], 0, 'nobody comes back from being out');
+g = gameState(C3, [0, 0, 0, won(0)]); assert.deepEqual(g.left, [3, 5, 5]); assert(!g.palifico && !g.skip && !g.again);
+assert(canCalza(gameState(C3, []))); assert(canCalza(gameState(C3, [0, 1, 2]))); assert(canCalza(gameState(['a', 'b', 'c', 'd'], [0, 0, 0, 0, 0])), 'three still in');
+assert(!canCalza(gameState(C3, [0, 0, 0, 0])), 'not in a palifico round'); assert(!canCalza(gameState(C3, [0, 0, 0, 0, 0])), 'not with two players left'); assert(!canCalza(gameState(['a', 'b'], [])), 'not at a table of two');
+assert(!canCalza(gameState(C3, [0, 0, 0, 0, 0, 1, 1, 1, 1], 5, { duel: true })), 'not in a palifico with two left either'); assert(canCalza(gameState(C3, [0, 0, 0, 0, 1])), 'the round after a palifico it is back');
+// ---- palifico at most once per player ----
+g = gameState(C3, [0, 0, 0, 0]); assert(g.palifico && !g.again);
+g = gameState(C3, [0, 0, 0, 0, 1, won(0)]); assert.deepEqual(g.left, [2, 4, 5]); assert(!g.palifico);
+g = gameState(C3, [0, 0, 0, 0, 1, won(0), 0]); assert.equal(g.left[0], 1); assert(!g.palifico, 'down to one die a second time: no second palifico'); assert(g.again, 'and it says why'); assert.equal(g.starter, 0); assert(canCalza(g), 'so Calza can be called that round');
+g = gameState(C3, [0, 0, 0, 0, 1, won(0), 0, 1, 1, 1]); assert(g.palifico && !g.again && g.starter === 1, 'another player still gets theirs');
+g = gameState(C3, [0, 0, 0, 0, 1, won(0), 0, 2]); assert(!g.palifico && !g.again, 'one round only');
+g = gameState(['a', 'b', 'c', 'd'], [3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 0, 0, 0, 0], 5, { duel: true }); assert(g.palifico, 'with two left and the switch on, a first time is still a palifico');
 // the bots, under every mix: thousands of turns, never a bid the table would refuse
 const Brain = require('./brain.js'); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, die = () => 1 + Math.floor(rnd() * 6);
-for (const ones of [false, true]) for (const same of [false, true]) for (const strict of [false, true]) for (const palifico of [false, true]) for (const k of Object.keys(Brain.BOTS)) for (let n = 0; n < 40; n++) {
-  const left = [1 + n % 5, 5, 3, 1 + (n >> 1) % 5], total = left.reduce((a, b) => a + b), o = { ones, same, strict, palifico, total }, dice = Array.from({ length: left[0] }, die), bids = [];
+let czs = 0, flips = 0;
+for (const ones of [false, true]) for (const same of [false, true]) for (const strict of [false, true]) for (const palifico of [false, true]) for (const flip of [false, true]) for (const k of Object.keys(Brain.BOTS)) for (let n = 0; n < 40; n++) {
+  const left = [1 + n % 5, 5, 3, 1 + (n >> 1) % 5], total = left.reduce((a, b) => a + b), o = { ones, same, strict, palifico, total, free: flip && palifico && left[0] === 1 }, dice = Array.from({ length: left[0] }, die), bids = [], calza = !palifico && n % 2 === 0;
   for (let step = 0; step < 12; step++) {
-    const last = bids[bids.length - 1] || null, d = Brain.decide({ me: 0, dice, left, bids, strict, palifico, ones, same, turn: true }, Brain.BOTS[k], rnd);
+    const last = bids[bids.length - 1] || null, d = Brain.decide({ me: 0, dice, left, bids, strict, palifico, ones, same, flip, calza: calza && !!last && last.i !== 0, turn: true }, Brain.BOTS[k], rnd);
+    if (d.calza) { assert(calza && last && last.i !== 0, `${k} called Calza when it isn't allowed`); czs++; break; }
     if (d.call) { assert(last, 'never calls before a bid'); break; }
+    if (palifico && last && d.bid.f !== last.f) { assert(flip && left[0] === 1, `${k} changed the face in palifico`); flips++; }
     assert(canBid(last, d.bid, o).ok, `${k} bid ${JSON.stringify(d.bid)} after ${JSON.stringify(last)} under ${JSON.stringify(o)}`); bids.push({ i: step % 4, q: d.bid.q, f: d.bid.f });
   }
 }
+assert(flips > 0, 'a bot on its last die does change the face where the table allows it');
+// Calza is only ever called when the table says it can be, never on a bot's own bid, and out of turn it is a choice of its own
+for (const k of Object.keys(Brain.BOTS)) for (let n = 0; n < 300; n++) {
+  const left = [1 + n % 5, 2, 1 + n % 3], dice = Array.from({ length: left[0] }, die), bids = [{ i: 1, q: 1 + n % 4, f: 2 + n % 5 }], v = { me: 0, dice, left, bids, turn: n % 2 === 0 };
+  let d = Brain.decide(v, Brain.BOTS[k], rnd); assert(!d.calza, 'no Calza unless the table allows it'); d = Brain.decide(Object.assign({ calza: true }, v), Brain.BOTS[k], rnd); if (d.calza) { czs++; assert(!d.call && !d.bid); }
+  d = Brain.decide(Object.assign({ calza: true }, v, { bids: [{ i: 0, q: 2, f: 3 }] }), Brain.BOTS[k], rnd); assert(!d.calza, 'never on their own bid');
+}
+assert(czs > 0, 'the bots do call Calza'); const pe = Brain.exact({ dice: [4, 4], left: [2, 3], palifico: false }, { q: 3, f: 4 }); assert(Math.abs(pe - 3 * (1 / 3) * (4 / 9)) < 1e-9, 'the odds of exactly right, from their own dice');
 console.log('All rules tests pass');

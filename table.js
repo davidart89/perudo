@@ -91,14 +91,14 @@ const Table = (() => {
   };
   const sendT = () => T && !local() && Net.send('table', T, true);
   function sendMe(extra) {
-    if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name || 'Guest', cup: me.cup, mark: me.mark, bones: me.bones, bots: 2, rules: 1, dim: document.hidden ? 1 : 0, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
+    if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name || 'Guest', cup: me.cup, mark: me.mark, bones: me.bones, bots: 2, rules: 2, dim: document.hidden ? 1 : 0, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
     P[me.id] = mine; if (!local()) Net.send('p/' + me.id, mine, true);
   }
   function put(patch) { // change the shared table and tell everyone
     const old = T; T = Object.assign({}, T, patch, { v: T && !patch.room ? T.v + 1 : Math.max((T ? T.v : 0) + 1, Date.now()), w: me.id, ts: Date.now() });
     store.set('table', T); sendT(); changed(old);
   }
-  const round = patch => put(Object.assign({ phase: 'roll', rid: uid(), n: T.n + 1, bids: [], by: null, undone: null }, patch)); // every new round gets a fresh id
+  const round = patch => put(Object.assign({ phase: 'roll', rid: uid(), n: T.n + 1, bids: [], by: null, cz: null, undone: null }, patch)); // every new round gets a fresh id
   const tag = p => p.id + ':' + p.joined; // removing someone only removes that visit, so they can come back
   // Bots at a table with friends. T.bots says who is seated, T.keeper which phone plays them. To everyone else a bot is just
   // another player's note. Its dice stay on the keeper's phone until a call, so if another phone takes over it has to roll again.
@@ -133,10 +133,17 @@ const Table = (() => {
   // or false are the house rules, which is all a phone on 2.7 or older knows, so those two only ever stand while every phone at the table
   // says `rules: 1` in its note. An older phone sitting down puts the table back on the house rules for bids (T.plain says who, for a note on
   // every phone). T.book only remembers that "House rules" was switched off as a whole; the rules themselves are always the plain fields.
-  const behind = () => here().filter(p => !isBot(p.id) && !(p.rules >= 1));
-  function tidy() {
-    if (!seat || !T || local() || !(T.ones || T.same)) return; const old = behind(); if (!old.length) return;
-    const first = here().find(p => !isBot(p.id) && p.rules >= 1 && (p.id === me.id || !api.away(p.id))); if (first && first.id === me.id) put({ ones: false, same: false, book: false, plain: { k: uid(), who: old[0].name } });
+  // Since 3.0 the note says `rules: 2`: that phone also knows Calza (T.calza) and "One-die players can change the face" (T.flip). Those two
+  // stand only while every phone says 2, and an older one sitting down switches them off the same way (T.plain2, its own field so that the
+  // older phone doesn't show the note about bids).
+  // A die won back with Calza: T.ev gets an empty entry for that round, which a phone on any older version reads as "nobody lost", and
+  // T.won says who won it ({ game, at: { round's place in T.ev: seat } }). losses() is the list Rules.gameState wants, with those in.
+  const behind = lv => here().filter(p => !isBot(p.id) && !(p.rules >= (lv || 1)));
+  const losses = t => { t = t || T; const w = t.won && t.won.game === t.game ? t.won.at || {} : {}; return t.ev.flatMap((e, k) => e.length || w[k] == null ? e : [Rules.won(w[k])]); };
+  function tidy() { // an older phone is here: switch off what it doesn't know. The first phone on this version does it, once, for both kinds
+    if (!seat || !T || local()) return; const old1 = T.ones || T.same ? behind(1) : [], old2 = T.calza || T.flip ? behind(2) : []; if (!old1.length && !old2.length) return;
+    const first = here().find(p => !isBot(p.id) && p.rules >= 2 && (p.id === me.id || !api.away(p.id))); if (!first || first.id !== me.id) return;
+    put(Object.assign({ book: false }, old1.length ? { ones: false, same: false, plain: { k: uid(), who: old1[0].name } } : {}, old2.length ? { calza: false, flip: false, plain2: { k: uid(), who: old2[0].name } } : {}));
   }
   let heard = new Set(), onSay = () => {}, said = 0;
   function seated() { const d = early; early = null; sentLog = 0; if (d) readLog(d); Net.send('hi', {}, false); sendLog(); changed(T); }
@@ -186,7 +193,7 @@ const Table = (() => {
   addEventListener('online', () => seat && !local() && Net.wake());
   const unique = ps => { const used = {}; return ps.map(p => { let n = p.name, k = 2; while (used[n.toLowerCase()]) n = p.name.slice(0, 13) + ' ' + k++; used[n.toLowerCase()] = 1; return { id: p.id, name: n }; }); }; // two Bens become Ben and Ben 2
   const setName = n => { me.name = n; store.set('me', me); };
-  const blank = (room, rules, club) => ({ ver: 4, n: 0, room, phase: 'lobby', rid: uid(), players: [], ev: [], bids: [], by: null, first: 0, game: null, kicked: [], closed: false, tap: rules.tap, anyone: rules.anyone, strict: rules.strict, duel: !!rules.duel, ones: !!rules.ones, same: !!rules.same, book: !!rules.book, look: rules.look, club: club || null });
+  const blank = (room, rules, club) => ({ ver: 4, n: 0, room, phase: 'lobby', rid: uid(), players: [], ev: [], bids: [], by: null, first: 0, game: null, kicked: [], closed: false, tap: rules.tap, anyone: rules.anyone, strict: rules.strict, duel: !!rules.duel, ones: !!rules.ones, same: !!rules.same, flip: !!rules.flip, calza: !!rules.calza, book: !!rules.book, look: rules.look, club: club || null });
   const api = {
     get on() { return !!seat; }, get t() { return T; }, get code() { return seat && seat.code; }, get me() { return me; }, get local() { return local(); }, get up() { return local() || Net.up(); }, get lost() { return lost; },
     here, note: id => { const p = P[id]; return p && T && p.room === T.room ? p : null; },
@@ -224,7 +231,7 @@ const Table = (() => {
       put(blank('bots', Object.assign({}, rules, { tap: true }))); sendMe(); changed(null); this.deal();
     },
     bot(id, patch) { if (!isBot(id) || !P[id] || !seat || (!local() && T.keeper !== me.id)) return; Object.assign(P[id], patch); if (local()) store.set('bots', P); else { sendBot(P[id]); saveCrew(); } if (seat) changed(T); },
-    botCalls(id) { if ((local() || T.keeper === me.id) && T.phase === 'roll') put({ phase: 'open', by: id }); },
+    botCalls(id, calza) { if ((local() || T.keeper === me.id) && T.phase === 'roll' && (!calza || this.calzaOk(T.players.findIndex(p => p.id === id)))) put({ phase: 'open', by: id, cz: calza ? T.rid : null }); },
     botSays(id, text) { if (local() || !T) return; const k = uid(); heard.add(k); Net.send('say', { k, id, room: T.room, text }, false); },
     isBot, get bots() { return ((T && T.bots) || []).map(b => b.k); },
     BOTS: 5, get botRoom() { return Math.max(0, Math.min(this.BOTS, 8 - here().filter(p => !isBot(p.id)).length)); }, // at most five bots, and eight seats in all with people first
@@ -248,18 +255,27 @@ const Table = (() => {
     dealIn() { if (T.phase === 'roll' && !T.ev.length && !T.bids.length && T.players.length < 8 && !T.players.some(p => p.id === me.id)) put({ players: unique([...T.players, { id: me.id, name: me.name }]) }); },
     // A new game seats the bots afresh: people keep their order round the table, the bots are shuffled in among them.
     mixBots(ps) { const out = ps.filter(p => !isBot(p.id)), bots = ps.filter(p => isBot(p.id)); for (let k = bots.length - 1; k > 0; k--) { const j = rand(k + 1); [bots[k], bots[j]] = [bots[j], bots[k]]; } bots.forEach(b => out.splice(rand(out.length + 1), 0, b)); return out; },
-    deal() { const h = here(), people = h.filter(p => !isBot(p.id)).slice(0, 8), spare = h.filter(p => isBot(p.id)).slice(0, Math.min(this.BOTS, 8 - people.length)), ps = this.mixBots(unique(h.filter(p => people.includes(p) || spare.includes(p)).map(p => ({ id: p.id, name: p.name })))); round({ game: Date.now(), players: ps, ev: [], first: rand(ps.length), undos: [], und: null, die: null }); }, // a new game gives everyone their undo back
+    deal() { const h = here(), people = h.filter(p => !isBot(p.id)).slice(0, 8), spare = h.filter(p => isBot(p.id)).slice(0, Math.min(this.BOTS, 8 - people.length)), ps = this.mixBots(unique(h.filter(p => people.includes(p) || spare.includes(p)).map(p => ({ id: p.id, name: p.name })))); round({ game: Date.now(), players: ps, ev: [], won: null, first: rand(ps.length), undos: [], und: null, die: null }); }, // a new game gives everyone their undo back
     set(patch) { put(patch); },
     get behind() { return !local() && !!seat && !!T && behind().length > 0; }, // someone here is on a version from before the table rules
-    rules(patch) { if ((patch.ones || patch.same) && this.behind) return false; put(patch); return true; }, // the two newer rules need every phone to know them
+    lacks(patch) { const lv = patch.calza || patch.flip ? 2 : patch.ones || patch.same ? 1 : 0; return !!lv && !local() && !!seat && !!T && behind(lv).length > 0; }, // someone here is on a version that doesn't know a rule this would switch on
+    rules(patch) { if (this.lacks(patch)) return false; put(patch); return true; }, // the newer rules need every phone to know them
+    losses, game() { return Rules.gameState(T.players, losses(), 5, { duel: T.duel }); },
     bid(i, q, f) { // the last word: only the player whose turn it is, and only a bid that beats the one before it on this table
-      if (T.phase !== 'roll') return false; const g = Rules.gameState(T.players, T.ev.flat(), 5, { duel: T.duel }), last = T.bids[T.bids.length - 1] || null, now = last ? Rules.nextAlive(g.left, last.i) : g.starter == null ? T.first : g.starter;
-      if (i !== now || !g.left[i] || !Rules.canBid(last, { q, f }, { strict: !!T.strict, palifico: g.palifico, total: g.total, ones: !!T.ones, same: !!T.same }).ok) return false;
+      if (T.phase !== 'roll') return false; const g = this.game(), last = T.bids[T.bids.length - 1] || null, now = last ? Rules.nextAlive(g.left, last.i) : g.starter == null ? T.first : g.starter;
+      if (i !== now || !g.left[i] || !Rules.canBid(last, { q, f }, { strict: !!T.strict, palifico: g.palifico, total: g.total, ones: !!T.ones, same: !!T.same, free: !!T.flip && g.left[i] === 1 }).ok) return false;
       put({ bids: [...T.bids, { i, q, f }] }); return true;
     },
     rolled(rid) { sendMe({ rid, rolled: true, dice: null }); },
     show(rid, dice) { sendMe({ rid, rolled: true, dice }); },
-    dudo() { if (T.phase === 'roll') put({ phase: 'open', by: me.id }); },
+    dudo() { if (T.phase === 'roll') put({ phase: 'open', by: me.id, cz: null }); },
+    // Calza: the call that the last bid is exactly right. Any player with dice except the bidder, whoever's turn it is, at a table that has
+    // the rule on; never in a palifico round or with two players left. T.cz holds the round it was called in, so nothing stale can turn a
+    // later Perudo call into one. Where bids are out loud the table can't know the bidder, so anyone with dice may call.
+    calzaOk(i) { if (!T || !T.calza || T.phase !== 'roll' || i < 0) return false; const g = this.game(), l = T.bids[T.bids.length - 1]; return Rules.canCalza(g) && g.left[i] > 0 && (T.tap ? !!l && l.i !== i : true); },
+    get czCall() { return !!T && T.phase !== 'roll' && !!T.cz && T.cz === T.rid; }, // the call on the table is a Calza
+    callCalza() { if (!this.calzaOk(T.players.findIndex(p => p.id === me.id))) return false; put({ phase: 'open', by: me.id, cz: T.rid }); return true; },
+    gain(i) { if ((T.phase === 'open' || T.phase === 'pick') && this.czCall) round({ ev: [...T.ev, []], won: { game: T.game, at: Object.assign({}, T.won && T.won.game === T.game ? T.won.at : {}, { [T.ev.length]: i }) }, die: null }); }, // exactly right: the caller takes a die back (never above five) and starts the next round
     lose(i, hand) { if (T.phase === 'open' || T.phase === 'pick') { const rid = uid(); round({ rid, ev: [...T.ev, [i]], die: hand ? { rid, e: T.ev.length + 1, by: me.id } : null }); } }, // hand: someone tapped who lost (the app could not work it out), so die says who tapped and they can take a mis-tap back
     // Undo is for a slip of the hand, and only your own: your latest bid (until the next player bids or calls), your Perudo call (the app only
     // offers it until your phone shows the dice) or your own tap on who lost a die, where the app did not work the loser out itself (until the
@@ -270,7 +286,7 @@ const Table = (() => {
     // a round they ended themselves; this version shows the note and plays on.
     undoable() {
       if (!seat || !T || !Array.isArray(T.players)) return null; const b = T.bids.length, e = T.ev.length, u = T.und, at = { rid: T.rid, b, e }, id = k => (T.players[k] || {}).id;
-      if (T.phase === 'open') return T.by === me.id ? Object.assign(at, { kind: 'call', who: me.id }) : null;
+      if (T.phase === 'open') return T.by === me.id ? Object.assign(at, { kind: 'call', who: me.id }, this.czCall ? { cz: 1 } : {}) : null;
       if (T.phase !== 'roll' || (u && u.rid === T.rid && u.b === b && u.e === e)) return null; // just undone: never a second step back
       if (b) { const l = T.bids[b - 1]; return id(l.i) === me.id ? Object.assign(at, { kind: 'bid', who: me.id, q: l.q, f: l.f }) : null; }
       const d = T.die, last = T.ev[e - 1]; if (d && d.by === me.id && d.rid === T.rid && d.e === e && last && last.length === 1) return Object.assign(at, { kind: 'die', who: id(last[0]) }); // never someone leaving or being removed
@@ -279,13 +295,13 @@ const Table = (() => {
     get undid() { return !!(T && (T.undos || []).includes(T.game + ':' + me.id)); }, // my one undo for this game is used
     undo(a) { // a: what the button showed. The table has the last word, like bid(): a tap that arrives late does nothing
       const u = this.undoable(); if (!u || !a || a.kind !== u.kind || a.rid !== u.rid || a.b !== u.b || a.e !== u.e || this.undid || !T.players.some(p => p.id === me.id)) return false;
-      const undos = [...(T.undos || []).filter(x => String(x).startsWith(T.game + ':')), T.game + ':' + me.id], und = { k: uid(), by: me.id, kind: u.kind, who: u.who, q: u.q, f: u.f };
+      const undos = [...(T.undos || []).filter(x => String(x).startsWith(T.game + ':')), T.game + ':' + me.id], und = { k: uid(), by: me.id, kind: u.kind, who: u.who, q: u.q, f: u.f, cz: u.cz };
       if (u.kind === 'bid') put({ bids: T.bids.slice(0, -1), undos, und: Object.assign(und, { rid: T.rid, b: u.b - 1, e: u.e }) }); // same dice, the turn goes back to the bidder
       else { const rid = uid(), ev = u.kind === 'die' ? T.ev.slice(0, -1) : T.ev; round({ rid, ev, die: null, undos, und: Object.assign(und, { rid, b: 0, e: ev.length }) }); } // the dice may have been seen, so everyone rolls again; nobody loses, same starter
       return true;
     },
     remove(id) {
-      const i = T.players.findIndex(p => p.id === id), g = Rules.gameState(T.players, T.ev.flat()), patch = id === me.id ? {} : { kicked: [...T.kicked, P[id] ? tag(P[id]) : id + ':0'] }; if (isBot(id) && T.bots) patch.bots = T.bots.filter(b => 'bot-' + b.k !== id);
+      const i = T.players.findIndex(p => p.id === id), g = this.game(), patch = id === me.id ? {} : { kicked: [...T.kicked, P[id] ? tag(P[id]) : id + ':0'] }; if (isBot(id) && T.bots) patch.bots = T.bots.filter(b => 'bot-' + b.k !== id);
       if (T.phase !== 'lobby' && i >= 0 && g.left[i] > 0 && g.winner == null) return round(Object.assign(patch, { ev: [...T.ev, Array(g.left[i]).fill(i)] }));
       if (Object.keys(patch).length) put(patch);
     },
