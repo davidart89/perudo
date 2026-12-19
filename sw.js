@@ -1,10 +1,10 @@
 // Keeps the whole app on the phone so it works with no signal.
 // Every release: raise the build number (it must never repeat) and the version people see after -v (2.3, 2.4 … 2.9, then 3.0).
-const VERSION = 'perudo-29-v2.9';
+const VERSION = 'perudo-30-v3.0';
 const dice = []; for (let f = 1; f <= 6; f++) for (let i = 0; i < 4; i++) dice.push(`art/d${f}${i}.webp`);
 const looks = ['black', 'oxblood', 'copper', 'wood'].map(c => `art/cup-${c}.webp`).concat(['felt', 'marble', 'pub', 'beach'].map(t => `art/table-${t}.webp`), ['rosewood', 'felt', 'marble', 'pub', 'beach'].map(t => `art/mini-${t}.webp`));
 for (const k of ['red', 'black', 'brass', 'sea']) for (let f = 1; f <= 6; f++) for (let i = 0; i < 4; i++) looks.push(`art/d-${k}-${f}${i}.webp`);
-const FILES = ['./', 'style.css', 'rules.js', 'brain.js', 'sound.js', 'base.js', 'looks.js', 'table.js', 'app.js', 'bots.js', 'manifest.webmanifest', 'fonts/alegreya.woff2', 'art/cup.webp', 'art/crown.webp', 'art/table.webp', 'art/qr.svg', 'apple-touch-icon.png', 'art/icon-192.png', 'art/icon-512.png', ...dice, ...looks];
+const FILES = ['./', 'style.css', 'rules.js', 'brain.js', 'sound.js', 'base.js', 'looks.js', 'table.js', 'app.js', 'bots.js', 'learn.js', 'manifest.webmanifest', 'fonts/alegreya.woff2', 'art/cup.webp', 'art/crown.webp', 'art/table.webp', 'art/qr.svg', 'apple-touch-icon.png', 'art/icon-192.png', 'art/icon-512.png', ...dice, ...looks];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('perudo-') && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

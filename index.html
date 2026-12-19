@@ -40,6 +40,8 @@
   <symbol id="i-bot" viewBox="0 0 24 24"><path d="M5 9h14v10H5zM12 9V5M9.5 16h5M2.5 12.5v3M21.5 12.5v3"/><g fill="currentColor" stroke="none"><circle cx="12" cy="4" r="1.5"/><circle cx="9" cy="12.7" r="1.2"/><circle cx="15" cy="12.7" r="1.2"/></g></symbol>
   <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c0-3.2 2.6-5.3 6-5.3s6 2.1 6 5.3M15.6 5.8a2.8 2.8 0 110 5.4M17.2 14.5c2.3.5 3.8 2.3 3.8 5"/></symbol>
   <symbol id="i-score" viewBox="0 0 24 24"><path d="M4 6h9M4 12h13M4 18h6M20 4.5v15"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M9.5 9.6a2.6 2.6 0 115 1c0 1.6-2.4 1.9-2.4 3.6"/><circle cx="12.1" cy="16.9" r="1.1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-hint" viewBox="0 0 24 24"><path d="M9.3 17.2h5.4M10.3 20.2h3.4M8.4 14.3a6 6 0 117.2 0c-.6.5-.9 1.2-.9 2.1H9.3c0-.9-.3-1.6-.9-2.1z"/></symbol>
   <symbol id="i-rules" viewBox="0 0 24 24"><path d="M6 3.5h12v17H6zM9 8h6M9 12h6M9 16h3.5"/></symbol>
 </svg>
 
@@ -51,6 +53,7 @@
     <button class="icon" id="music" aria-label="Music"><svg><use href="#i-note"/></svg></button>
     <button class="icon" id="share" aria-label="Share with friends"><svg><use href="#i-share"/></svg></button>
   </header>
+  <div id="newhere" hidden><p><b>New here?</b>Learn in two minutes.</p><div class="row"><button class="btn main" data-a="learn">Start</button><button class="btn" data-a="know">I know how to play</button></div></div>
   <main>
     <section id="cup">
       <div id="stage">
@@ -63,7 +66,10 @@
       </div>
       <button id="chat" class="float" hidden aria-label="Chat"><svg aria-hidden="true"><use href="#i-chat"/></svg>Chat<i hidden></i></button>
       <button id="style" class="float" hidden><svg aria-hidden="true"><use href="#i-style"/></svg>Style</button>
+      <button id="howto" class="float" hidden><svg aria-hidden="true"><use href="#i-help"/></svg>How to play</button>
+      <button id="hint" class="float" hidden><svg aria-hidden="true"><use href="#i-hint"/></svg>Hint</button>
       <button id="ruleschip" hidden></button>
+      <div id="coach" role="status" aria-live="polite" hidden></div>
       <div id="controls">
         <p id="say" aria-live="polite"></p>
         <div id="buttons"></div>
@@ -84,6 +90,7 @@
   </nav>
 </div>
 <div id="call" role="alertdialog" aria-modal="true" aria-label="Perudo called" hidden></div>
+<div id="learn" role="dialog" aria-modal="true" aria-label="How to play" hidden></div>
 <div id="sheet" hidden></div>
 <div id="install" hidden></div>
 <div id="toasts" role="log" aria-live="polite"></div>
@@ -96,5 +103,6 @@
 <script src="table.js"></script>
 <script src="app.js"></script>
 <script src="bots.js"></script>
+<script src="learn.js"></script>
 </body>
 </html>

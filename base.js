@@ -5,6 +5,9 @@ const store = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem('perudo.' + k)); return v == null ? d : v; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('perudo.' + k, JSON.stringify(v)); } catch (e) {} }
 };
+// A phone that has never opened the app is offered the tutorial once (learn.js). Worked out here, before anything else is saved,
+// so a phone that already has anything of ours on it is never asked. learn: 'ask' until answered, then 'yes' or 'no'.
+try { if (![...Array(localStorage.length).keys()].some(i => localStorage.key(i).startsWith('perudo.'))) store.set('learn', 'ask'); } catch (e) {}
 const URL_ = 'https://davidart89.github.io/perudo/';
 const svg = (n, c) => `<svg${c ? ` class="${c}"` : ''} aria-hidden="true"><use href="#i-${n}"/></svg>`;
 // Android vibrates. iPhones have no vibration for web apps, but up to iOS 26.4 flipping a hidden

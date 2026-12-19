@@ -2,7 +2,7 @@
 // Seats the bots and plays their turns. They use the same table as linked phones, so every screen works the same.
 let rivals = store.get('rivals', ['accountant', 'liar', 'hothead']).filter(k => Brain.BOTS[k]), plan = { key: '' }, talked = 0;
 function chatter(id, kind, odds) { // a bit of table talk, never two at once
-  const o = botOf(id); if (!o || Date.now() - talked < 2600 || Math.random() > odds) return; talked = Date.now(); const m = { name: o.name, text: pick(o.say[kind]) }; if (!Table.local) { Table.botSays(id, m.text); return heardSay(m, false, true); } Sound.pop(); $('#toasts').textContent = ''; toast(m);
+  const o = botOf(id); if (!o || coachWait() || Date.now() - talked < 2600 || Math.random() > odds) return; talked = Date.now(); const m = { name: o.name, text: pick(o.say[kind]) }; if (!Table.local) { Table.botSays(id, m.text); return heardSay(m, false, true); } Sound.pop(); $('#toasts').textContent = ''; toast(m);
 }
 // The same list picks who to play alone, and who fills the empty seats at a table with friends.
 $('#versus').onclick = () => chooseBots(false);
@@ -77,7 +77,7 @@ function botsTurn() {
       const d = Brain.decide(see(seat), o, Math.random), ms = Math.max(last && quick === 1 ? 2000 : 0, (1100 + Math.random() * 1300 + (d.close ? 900 : 0)) * o.pace * quick); // close calls take a little longer; while a person is in, at least 2 s to call Perudo first
       return after(key, ms, d.call ? () => Table.botCalls(P[seat].id) : () => { if (Table.bid(seat, d.bid.q, d.bid.f)) chatter(P[seat].id, 'bid', last ? .22 : .12); else plan = { key: '' }; }); // refused: the table moved on, think again
     }
-    if (plan.act && Date.now() >= plan.at && (linked || !peeking)) { const act = plan.act; plan.act = null; act(); }
+    if (plan.act && Date.now() >= plan.at && (linked || (!peeking && !coachWait()))) { const act = plan.act; plan.act = null; act(); }
     return;
   }
   if (t.phase !== 'open') return;
@@ -86,7 +86,7 @@ function botsTurn() {
   const h = holdUp(), v = verdict(g); if (!v || !h.full) return;
   if (!plan.said) { plan.said = true; const lb = lastBid(), other = v.loser === lb.i ? t.by : P[lb.i].id; Math.random() < .5 ? chatter(P[v.loser].id, 'lose', .6) : chatter(other, 'gloat', .4); }
   if (!botOf(P[v.next].id)) return; // a person starts the next one, from their own phone
-  if (!h.left && (quick !== 1 || Date.now() - up.full >= 6000) && ((tab === 'cup' && $('#sheet').hidden) || (linked && h.any))) Table.lose(v.loser); // 6 s to take in the dice when a bot starts the next round
+  if (!h.left && !coachWait() && (quick !== 1 || Date.now() - up.full >= 6000) && ((tab === 'cup' && $('#sheet').hidden) || (linked && h.any))) Table.lose(v.loser); // 6 s to take in the dice when a bot starts the next round
 }
 setInterval(botsTurn, 120);
 try { const n = sessionStorage.getItem('versus'); sessionStorage.removeItem('versus'); if (n != null && !Table.on && rivals.length) sitBots(n); } catch (e) {} // carry on sitting down after the quick reload
