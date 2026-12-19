@@ -351,14 +351,15 @@ function drawScore(hit) {
   const s = soloGame(), P = game.players;
   if (s.winner != null) {
     el.innerHTML = `<div class="card winner"><h3>Winner</h3><div class="big">${esc(P[s.winner])}</div><p class="dim">${esc(quip || WIN[0])}</p><ol class="places">${[...s.out].reverse().map((p, i) => `<li>${i + 2}. ${esc(P[p])}</li>`).join('')}</ol></div>
-    <div class="stack"><button class="btn main" data-a="again">Play again</button><button class="btn" data-a="players">Change players</button><button class="btn" data-a="undo">Undo last die</button></div>${pastCard()}`;
+    <div class="stack"><button class="btn main" data-a="again">Play again</button><button class="btn" data-a="players">Change players</button>${giveBack()}</div>${pastCard()}`;
     return;
   }
   const king = soloKing();
-  el.innerHTML = `<div class="toprow"><span></span><button class="exit" data-a="end">End game</button></div><div class="card status ${s.palifico ? 'pal' : ''}"><b>${s.total}</b><div><strong>${s.palifico ? 'Palifico! Ones aren’t wild.' : 'dice in play'}</strong>${s.starter == null ? 'Tap whoever loses a die.' : esc(P[s.starter]) + ' starts' + (s.palifico ? ' and sets the face.' : '. ') + (s.palifico ? '' : esc(quip))}</div></div>
+  el.innerHTML = `<div class="toprow"><span></span><button class="exit" data-a="end">End game</button></div><div class="card status ${s.palifico ? 'pal' : ''}"><b>${s.total}</b><div><strong>${s.palifico ? 'Palifico! Ones aren’t wild.' : 'dice in play'}</strong>${s.starter == null ? 'Tap whoever loses a die.' : esc(P[s.starter]) + ' starts' + (s.palifico ? ' and sets the face.' : '.')} ${esc(quip)}</div></div>
   ${P.map((n, i) => `<button class="player ${s.starter === i ? 'next' : ''} ${hit === i ? 'hit' : ''}" data-p="${i}" ${s.left[i] ? '' : 'disabled'} aria-label="${esc(n)}, ${s.left[i]} dice. Tap to lose one."><span class="n">${esc(n)}${crownBy(n === king)}</span><span class="pips">${s.left[i] ? [0, 1, 2, 3, 4].map(k => `<i class="${k < s.left[i] ? '' : 'off'}"></i>`).join('') : 'Out'}</span></button>`).join('')}
-  <div class="row" style="margin-top:14px"><button class="btn" data-a="undo" ${game.losses.length ? '' : 'disabled'}>Undo</button></div>`;
+  ${game.losses.length ? `<div class="row" style="margin-top:14px">${giveBack()}</div>` : ''}`;
 }
+const giveBack = () => `<button class="btn giveback" data-a="undo">Give <i>${esc(game.players[game.losses[game.losses.length - 1]])}</i>’s die back</button>`; // the phone that keeps score can always take the last die back, and the button says whose
 $('#score').addEventListener('input', e => { if (e.target.dataset.i) { names[e.target.dataset.i] = e.target.value; typed = true; store.set('names', names); } });
 $('#score').addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; e.preventDefault();
@@ -387,7 +388,7 @@ $('#score').onclick = e => {
     if (new Set(ok.map(n => n.toLowerCase())).size < ok.length) { $('#err').textContent = 'Two players share a name. Change one so the scores stay straight.'; return; }
     names = ok; store.set('names', names); begin(ok); return go('score');
   }
-  if (a === 'undo') { const won = soloGame().winner != null; if (won) record(false); game.losses.pop(); quip = ''; store.set('game', game); }
+  if (a === 'undo') { if (!game.losses.length) return; const won = soloGame().winner != null; if (won) record(false); quip = game.players[game.losses.pop()] + ' has the die back.'; store.set('game', game); }
   if (a === 'again') begin(game.players);
   if (a === 'players') { game = null; quip = ''; store.set('game', null); }
   if (a === 'end') return leaveSheet(true);
@@ -502,8 +503,11 @@ function onTable(old) {
   syncCup(); drawCall(); let hop = null;
   if (old && old !== t && old.room === t.room) {
     sel = null; if (t.rid !== old.rid) choice = null;
-    const g = tableGame(), name = i => t.players[i].name;
-    if (t.game !== old.game) { if (styling() || $('#sitdown')) $('#sheet').hidden = true; quip = ''; Sound.slam(5); hop = 'cup'; }
+    const g = tableGame(), name = i => t.players[i].name, U = t.und && (!old.und || old.und.k !== t.und.k) && t.und.rid === t.rid && t.und.b === t.bids.length && t.und.e === t.ev.length ? t.und : null;
+    if (U) { // someone just used their undo: every phone says who, and what was taken back
+      tell(undoNote(U)); Sound.pop(); buzz(30); choice = null; plan = { key: '' }; // the bots think again
+      if (U.kind !== 'bid') { quip = 'Undone. Everyone rolls again.'; lastHand = null; hop = 'cup'; }
+    } else if (t.game !== old.game) { if (styling() || $('#sitdown')) $('#sheet').hidden = true; quip = ''; Sound.slam(5); hop = 'cup'; }
     else if (t.phase === 'open' && old.phase !== 'open') { Sound.call(); buzz([120, 50, 120, 70, 380]); hop = 'cup'; }
     else if (t.phase === 'roll' && t.rid === old.rid && t.bids.length > old.bids.length) { choice = null; if (turn(g) === seatNo() && g.left[seatNo()]) { Sound.good(); buzz([30, 60, 30]); } else Sound.tap(); }
     else if (t.phase === 'roll' && t.rid !== old.rid && t.ev.length === old.ev.length && old.phase !== 'pick') { quip = 'The bots moved to another phone, so everyone rolls again.'; hop = 'cup'; }
@@ -517,7 +521,7 @@ function onTable(old) {
     // everyone keeps the result, ready for lifetime wins
     if (t.game) { const all = games, rest = all.filter(x => x.id !== t.game), was = all.find(x => x.id === t.game); if (g.winner != null) rest.push({ id: t.game, wid: t.players[g.winner].id, room: t.room, club: t.club || null, ended: was && was.winner === name(g.winner) ? was.ended : new Date().toISOString(), players: t.players.map(p => p.name), winner: name(g.winner), order: [g.winner, ...[...g.out].reverse()].map(name), linked: true }); if (g.winner != null || rest.length !== all.length) setGames(rest); }
   }
-  dress();
+  dress(); if (undoing && $('#undoit') && !$('#sheet').hidden && !sameUndo(undoNow(), undoing)) lateUndo(); // the game moved on while the question was up
   if (hop && hop !== tab && !typed) { const keep = !$('#confetti').hidden; go(hop); if (keep) $('#confetti').hidden = false; return; }
   if (tab === 'cup' && !peeking && !shaking) drawCup(); if (tab === 'score') drawScore(); if (tab === 'rules' && old && old !== t && old.strict !== t.strict) drawRules();
 }
@@ -533,21 +537,21 @@ function drawTableCup() {
     const h = Table.here(); say = `<span class="code" aria-label="Table code ${Table.code}">${Table.code}</span><small>${h.length > 1 ? 'At the table: ' + esc(list(h.map(p => p.name))) : 'Tell everyone the code. They tap Play online to join.'}</small>` + off;
     b = tapSwitch() + lookRow() + `<div class="row">${botsB()}${h.length > 1 ? `<button class="btn main" data-a="deal">Start with ${Math.min(8, h.length)} players</button>` : '<p class="wait">Waiting for friends</p>'}</div>`;
   } else if (g.winner != null) { const H = lastHand && lastHand.n === t.n - 1 ? lastHand : null; say = `${name(g.winner)} wins!<small>${H ? 'The last hand. ' + H.text : esc(quip)}</small>`;
-    b = backTo('standings', 'Standings') + (H ? `<div class="hand">${H.rows.map(([n, d]) => `<p><span>${esc(n)}</span><span class="pips">${d.map(f => `<i class="f ${f === 1 ? 'ace' : ''}">${f}</i>`).join('')}</span></p>`).join('')}</div>` : '') + (Table.local ? big('deal', 'Play again', 'main') : `<div class="row">${botsB()}${big('deal', 'Play again', 'main')}</div>` + big('undo', 'Undo last die')); }
+    b = backTo('standings', 'Standings') + (H ? `<div class="hand">${H.rows.map(([n, d]) => `<p><span>${esc(n)}</span><span class="pips">${d.map(f => `<i class="f ${f === 1 ? 'ace' : ''}">${f}</i>`).join('')}</span></p>`).join('')}</div>` : '') + (Table.local ? big('deal', 'Play again', 'main') : `<div class="row">${botsB()}${big('deal', 'Play again', 'main')}</div>`) + undoB(); }
   else if (t.phase === 'open' || t.phase === 'pick') {
     const all = shown(), miss = P.filter((p, k) => g.left[k] && !all[p.id]).map(p => p.name), c = [0, 0, 0, 0, 0, 0, 0]; Object.values(all).flat().forEach(f => c[f]++);
     const by = P.find(p => p.id === t.by);
     say = t.phase === 'pick' ? 'Who lost the die?' : `${by ? esc(by.name) + ' called Perudo' : 'Perudo!'}<small>${miss.length ? 'Waiting for dice from ' + esc(list(miss)) : verdict(g) ? `${name(lastBid().i)} bid ${sumUp(c, lastBid(), g.palifico).text}` : g.palifico ? 'Palifico, so ones aren’t wild.' : 'Ones are wild: add them to any face.'}</small>`;
     const h = holdUp(), v = verdict(g), l = t.tap ? lastBid() : null, grid = t.phase === 'pick' || (h.any && !v);
     keepHand();
-    b = (t.phase === 'pick' && t.undone ? backTo('redo', 'Never mind, go back') : '') + (t.phase === 'open' ? `<div class="totals">${[1, 2, 3, 4, 5, 6].map(f => `<div class="${l && l.f === f ? 'on' : ''} ${f === 1 ? 'wild' + (g.palifico ? ' off' : '') : ''}" aria-label="${Rules.say(c[f], f)}${f === 1 ? (g.palifico ? ', not wild this round' : ', wild') : ''}"><b>${c[f]}</b><img src="${myDie(f)}" alt="">${f === 1 ? `<i>${g.palifico ? 'not wild' : 'wild'}</i>` : ''}</div>`).join('')}</div>` + (v ? `<p class="ask big">${v.loser === i ? 'You lose a die' : name(v.loser) + ' loses a die'}</p>` : grid ? '<p class="ask">Tap whoever lost a die</p>' : '') : '') +
-      (!grid ? openButtons(g, i, h, v) : `<div class="who ${P.length > 4 || P.length === 3 ? 'many' : ''}">${P.map((p, k) => g.left[k] ? `<button class="btn" data-a="lose" data-i="${k}" data-rid="${t.rid}">${esc(p.name)}</button>` : '').join('')}</div>`) + (t.phase === 'pick' && t.ev.length ? big('undo', 'Undo another') : '');
+    b = (t.phase === 'open' ? `<div class="totals">${[1, 2, 3, 4, 5, 6].map(f => `<div class="${l && l.f === f ? 'on' : ''} ${f === 1 ? 'wild' + (g.palifico ? ' off' : '') : ''}" aria-label="${Rules.say(c[f], f)}${f === 1 ? (g.palifico ? ', not wild this round' : ', wild') : ''}"><b>${c[f]}</b><img src="${myDie(f)}" alt="">${f === 1 ? `<i>${g.palifico ? 'not wild' : 'wild'}</i>` : ''}</div>`).join('')}</div>` + (v ? `<p class="ask big">${v.loser === i ? 'You lose a die' : name(v.loser) + ' loses a die'}</p>` : grid ? '<p class="ask">Tap whoever lost a die</p>' : '') : '') +
+      (!grid ? openButtons(g, i, h, v) : `<div class="who ${P.length > 4 || P.length === 3 ? 'many' : ''}">${P.map((p, k) => g.left[k] ? `<button class="btn" data-a="lose" data-i="${k}" data-rid="${t.rid}">${esc(p.name)}</button>` : '').join('')}</div>`);
   } else if (Table.local && i >= 0 && !g.left[i]) { say = (bidLine(g) || 'You’re out.') + `<small>${lastBid() ? `${name(lastBid().i)}’s bid. ${name(turn(g))} is next.` : 'Watch them finish, or go again.'}</small>`; b = big('deal', 'New game', 'main'); }
   else if (i < 0) { const late = t.phase === 'roll' && !t.ev.length && !t.bids.length && P.length < 8; say = (bidLine(g) || (late ? 'They’ve just started' : 'Game in progress')) + `<small>${late ? 'You can still get in.' : 'You’re in the next one. Follow along on Score.'}</small>` + off; if (late) b = big('dealin', 'Deal me in', 'main'); }
   else if (!g.left[i]) { say = (bidLine(g) || 'You’re out.') + `<small>${lastBid() ? `${name(lastBid().i)}’s bid. ${name(turn(g))} is next.` : esc(quip) || 'You’re now in charge of drinks and loud opinions.'}</small>` + off; b = stuckOn(g); }
   else if (shaking) say = pick(['Shake it!', 'Give it some!', 'Wake them up!']);
   else {
-    const start = g.starter == null ? `${name(t.first)} starts.` : g.palifico ? `Palifico! ${name(g.starter)} sets the face. Ones aren’t wild.` : `${esc(quip)} ${name(g.starter)} starts.`;
+    const start = g.starter == null ? `${esc(quip)} ${name(t.first)} starts.` : g.palifico ? `Palifico! ${name(g.starter)} sets the face. Ones aren’t wild.` : `${esc(quip)} ${name(g.starter)} starts.`;
     if (cup.phase === 'ready') { say = (!armed ? 'Tap the cup to pick it up' : motion === 'ok' ? (cup.n === 1 ? 'Last die. Shake for your life.' : 'Shake to roll') : 'Tap Roll to play') + (off || (start ? `<small>${start}</small>` : '')); b = `<button class="btn main" data-a="roll">Roll ${cup.n === 1 ? 'your die' : cup.n + ' dice'}</button>`; }
     else {
       const w = waiting(), l = t.tap ? lastBid() : null, mine = t.tap && !w.length && turn(g) === i; say = l ? bidLine(g) + (off || `<small>${l.i === i ? 'Your bid' : name(l.i) + '’s bid'}. ${mine ? '<b>Your turn.</b>' : name(turn(g)) + ' is next.'}</small>`) : mine ? `You open the bidding${off || `<small>${g.palifico ? 'Palifico: you set the face and ones aren’t wild.' : g.total + ' dice in play.'}</small>`}` : (g.palifico ? 'Palifico' : g.total + ' dice in play') + (off || (start ? `<small>${start}</small>` : '')); if (!l && g.skip) say = palTag(g) + say;
@@ -556,6 +560,7 @@ function drawTableCup() {
       b = (mine ? bidPicker(g, peekB) : peekB) + (mine && !l ? '' : hold ? `<p class="wait">${hold}</p>` : '<button class="btn hot call" data-a="dudo">Perudo! Lift all the cups</button>') + stuckOn(g);
     }
   }
+  if (!shaking && t.phase !== 'lobby' && g.winner == null) b = undoB() + b; // the one Undo sits right under the line that says what just happened
   // only touch the page when something changed, so a tap is never lost to a redraw
   if (drawn.say !== say || !$('#say').innerHTML) $('#say').innerHTML = say;
   if (drawn.b !== b || !$('#buttons').innerHTML) { $('#buttons').innerHTML = b; const pk = $('#peek'); if (pk) holdToPeek(pk); feel($('#buttons .call')); }
@@ -589,12 +594,12 @@ let drawnScore = '';
 const keepRoom = s => Table.t.club ? `<p class="dim center" style="${s}">${Table.code} is your saved room. It’s under Play online on everyone’s phone.</p>` : `<button class="btn" style="width:100%;${s}" data-a="keep">Keep ${Table.code} as our room</button>`;
 function drawTableScore() {
   const t = Table.t, g = tableGame(), el = $('#score'), all = t.phase === 'open' ? shown() : {}, w = t.phase === 'roll' ? waiting() : [];
-  const foot = `${t.ev.length && !Table.local ? '<div class="row" style="margin-top:14px"><button class="btn" data-a="undo">Undo last die</button></div>' : ''}${Table.local ? '' : '<p class="dim center" style="margin-top:14px">Someone stuck or gone? Tap their name to remove them.</p>'}`;
+  const foot = `${Table.local ? '' : '<p class="dim center" style="margin-top:14px">Someone stuck or gone? Tap their name to remove them.</p>'}`;
   const rows = t.phase === 'lobby' ? Table.here().map(p => ({ id: p.id, name: p.name, right: p.id === Table.me.id ? 'You' : botOf(p.id) ? 'Bot' : Table.away(p.id) ? 'Away' : 'Here', sub: botOf(p.id) ? `${botOf(p.id).level}. ${botOf(p.id).trait}` : '' })) : t.players.map((p, i) => {
     const d = all[p.id], right = !g.left[i] ? 'Out' : d ? d.map(f => `<i class="f ${f === 1 ? 'ace' : ''}">${f}</i>`).join('') : [0, 1, 2, 3, 4].map(k => `<i class="${k < g.left[i] ? '' : 'off'}"></i>`).join('');
     return { id: p.id, name: p.name, next: g.starter === i, out: !g.left[i], right, sub: botOf(p.id) ? botOf(p.id).trait : g.left[i] && g.winner == null ? Table.away(p.id) ? 'Away' : w.includes(p) ? 'Not rolled yet' : t.phase === 'roll' ? 'Rolled' : '' : '' };
   });
-  const top = t.phase === 'lobby' ? `<div class="card status"><b>${Table.code}</b><div><strong>Your table code</strong>Start the game from the Cup tab.</div></div>` : g.winner != null ? `<div class="card winner"><h3>Winner</h3><div class="big">${esc(t.players[g.winner].name)}</div><p class="dim">${esc(quip || WIN[0])}</p><button class="btn main" style="width:100%;margin-top:18px" data-a="deal">Play again</button></div>` : `<div class="card status ${g.palifico ? 'pal' : ''}"><b>${g.total}</b><div><strong>${g.palifico ? 'Palifico! Ones aren’t wild.' : 'dice in play'}</strong>${g.skip ? 'No palifico: only two players left. ' : ''}${g.starter == null ? esc(t.players[t.first].name) + ' starts.' : esc(t.players[g.starter].name) + (g.palifico ? ' starts and sets the face.' : ' starts. ' + esc(quip))}</div></div>`;
+  const top = t.phase === 'lobby' ? `<div class="card status"><b>${Table.code}</b><div><strong>Your table code</strong>Start the game from the Cup tab.</div></div>` : g.winner != null ? `<div class="card winner"><h3>Winner</h3><div class="big">${esc(t.players[g.winner].name)}</div><p class="dim">${esc(quip || WIN[0])}</p><button class="btn main" style="width:100%;margin-top:18px" data-a="deal">Play again</button>${undoB()}</div>` : `<div class="card status ${g.palifico ? 'pal' : ''}"><b>${g.total}</b><div><strong>${g.palifico ? 'Palifico! Ones aren’t wild.' : 'dice in play'}</strong>${g.skip ? 'No palifico: only two players left. ' : ''}${g.starter == null ? esc(t.players[t.first].name) + ' starts.' : esc(t.players[g.starter].name) + (g.palifico ? ' starts and sets the face.' : ' starts. ' + esc(quip))}</div></div>`;
   if (t.phase !== 'lobby' && g.winner != null) { // standings, best first
     const order = [g.winner, ...[...g.out].reverse()].map(i => t.players[i].id); rows.sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id)); rows.forEach((r, k) => { r.right = `<b class="place">${['1st', '2nd', '3rd'][k] || k + 1 + 'th'}</b>`; r.out = false; });
   }
@@ -618,8 +623,7 @@ function tableAction(a, b) {
     const g = tableGame(), i = seatNo(); if (b.dataset.rid !== t.rid || +b.dataset.n !== t.bids.length || t.phase !== 'roll' || turn(g) !== i || waiting().length || !choice || !Rules.canBid(lastBid(), choice, bidRules(g)).ok) return;
     const c = choice; choice = null; if (!Table.bid(i, c.q, c.f)) { Sound.bad(); drawCup(); } return;
   }
-  if (a === 'undo') return Table.undo();
-  if (a === 'redo') return Table.redo();
+  if (a === 'undo') { const u = undoNow(), d = b.dataset; if (u && sameUndo(u, { kind: d.k, rid: d.rid, b: +d.n, e: +d.e })) return undoSheet(u); return tab === 'score' ? drawScore() : drawCup(); } // the button was out of date: show what's true now
   if (a === 'leave') return leaveSheet();
   if (a === 'look') return openStyle(null);
   Sound.tap();
@@ -664,6 +668,40 @@ function leaveSheet(solo) {
   s.innerHTML = `<div class="pane center" role="dialog" aria-modal="true" aria-label="${label}">${sheetTop(h)}${why ? `<p class="dim" style="margin-top:6px">${why}</p>` : ''}<div class="stack"><button class="btn hot" data-a="${act}">${label}</button><button class="btn" data-a="close">Keep playing</button></div></div>`;
   s.classList.remove('look', 'high'); s.hidden = false;
 }
+/* ---------- undo: one step back ---------- */
+// For a wrong button press. Only the latest thing that happened at the table can be undone, and each player gets one undo a game.
+// The table decides what that is (Table.undoable); here it gets its words. The button, the question and the note all name the same thing.
+let undoing = null;
+const sameUndo = (a, b) => !!a && !!b && a.kind === b.kind && a.rid === b.rid && a.b === b.b && a.e === b.e;
+const undoNow = () => { const u = Table.on ? Table.undoable() : null; return u && seatNo() >= 0 && !Table.undid ? u : null; }; // what my Undo would take back, if I still have it
+function undoWords(u) { // pre + name + post, so a long name can be cut short and the action never is
+  const p = Table.t.players.find(x => x.id === u.who), mine = u.who === Table.me.id, nm = p && !mine ? esc(p.name) : '', bid = u.kind === 'bid' ? ` bid of ${Rules.say(u.q, u.f)}` : '';
+  const w = u.kind === 'bid' ? { pre: mine ? 'Undo your' + bid : 'Undo ', post: mine ? '' : '’s' + bid, then: `Everyone keeps their dice. The turn goes back to ${mine ? 'you' : nm}.` }
+    : u.kind === 'call' ? { pre: mine ? 'Undo your Perudo call' : nm ? 'Undo ' : 'Undo the Perudo call', post: nm ? '’s Perudo call' : '', then: 'Everyone rolls again. Nobody loses a die.' }
+    : { pre: mine ? 'Undo: get your die back' : 'Undo: give ', post: mine ? '' : '’s die back', then: `${tableGame().winner != null ? 'The game carries on. ' : ''}${mine ? 'You get' : nm + ' gets'} the die back and everyone rolls again.` };
+  return Object.assign(w, { nm, text: w.pre + nm + w.post });
+}
+function undoB() { // slim, and only there while there is something to undo and this player still has their undo
+  const u = undoNow(); if (!u) return ''; const w = undoWords(u);
+  return `<button class="undo" data-a="undo" data-k="${u.kind}" data-rid="${esc(u.rid)}" data-n="${u.b}" data-e="${u.e}" aria-label="${w.text}">${svg('undo')}<span>${w.pre}</span>${w.nm ? `<i>${w.nm}</i>` : ''}<span>${w.post}</span></button>`;
+}
+function undoSheet(u) {
+  Sound.init(); Sound.tap(); const s = $('#sheet'), w = undoWords(u); undoing = u;
+  s.innerHTML = `<div class="pane center" role="dialog" aria-modal="true" aria-label="Undo">${sheetTop(w.text + '?')}<p class="dim" style="margin-top:6px">${w.then}</p><p class="dim" style="margin-top:4px">This is your one undo for this game.</p><div class="stack"><button class="btn main" id="undoit" data-a="undoit">Undo</button><button class="btn" data-a="close">Never mind</button></div></div>`;
+  s.classList.remove('look', 'high'); s.hidden = false;
+}
+function lateUndo() { // someone bid, called or moved on first
+  undoing = null; const s = $('#sheet'); Sound.bad();
+  s.innerHTML = `<div class="pane center" role="dialog" aria-modal="true" aria-label="Too late to undo">${sheetTop('Too late to undo')}<p class="dim" style="margin-top:6px">The game has moved on. You still have your undo.</p><div class="stack"><button class="btn main" data-a="close">OK</button></div></div>`;
+  s.classList.remove('look', 'high'); s.hidden = false;
+}
+function undoNote(u) { // what every phone says after an undo
+  const me = Table.me.id, nm = id => (Table.t.players.find(p => p.id === id) || {}).name || 'Someone', I = u.by === me, own = u.who === u.by, whose = u.who === me ? 'your' : own ? 'their own' : nm(u.who) + '’s';
+  if (u.kind === 'bid') return `${I ? 'You' : nm(u.by)} undid ${whose} bid of ${Rules.say(u.q, u.f)}.${I && own ? '' : u.who === me ? ' Your turn again.' : ''}`;
+  if (u.kind === 'call') return `${I ? 'You' : nm(u.by)} undid ${whose} Perudo call. Everyone rolls again.`;
+  return `${I ? 'You' : nm(u.by)} ${own ? 'took' : 'gave'} ${u.who === me ? 'your' : own ? 'their' : nm(u.who) + '’s'} die back. Everyone rolls again.`;
+}
+function tell(text) { const t = document.createElement('p'); t.className = 'note'; t.textContent = text; $('#toasts').append(t); while ($('#toasts').children.length > 2) $('#toasts').firstChild.remove(); setTimeout(() => t.remove(), 5000); } // a note from the table itself
 function openOnline() {
   Sound.init(); Sound.tap(); const s = $('#sheet');
   s.innerHTML = `<div class="pane" role="dialog" aria-modal="true" aria-label="Play online">${sheetTop('Play online')}<p class="dim">Everyone’s phone joins one table, in the same room or miles apart. The app counts the dice and keeps score. You can add bots once you’re in.</p>
@@ -811,6 +849,7 @@ $('#sheet').onclick = e => {
   if (e.target === s) return shut(); if (!b) return; const a = b.dataset.a; if (styling() && a !== 'close') return restyle(b);
   if (a === 'look') { if (busy) return; return openStyle($('#sitdown') ? () => chooseBots(false) : openOnline); } // Your look, from the bots chooser or Play online
   if (a === 'leave') return leaveSheet();
+  if (a === 'undoit') { const u = undoing; undoing = null; s.hidden = true; if (!Table.on || !Table.undo(u)) lateUndo(); return; } // the table has the last word
   if (a === 'leavebots') { s.hidden = true; return quitBots(); }
   if (a === 'endgame') { s.hidden = true; game = null; quip = ''; store.set('game', null); return drawScore(); }
   if (a === 'quick') { if (say(b.textContent)) s.hidden = true; return; } if (a === 'sendtyped') return sendTyped(); // a quick line drops you straight back in the game

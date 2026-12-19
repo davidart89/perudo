@@ -46,6 +46,9 @@ nav [aria-current]{color:var(--bone);font-weight:600}
 #say .code{font-size:68px;line-height:1;margin:0 0 4px;padding-left:.06em}
 #sheet.high{align-items:flex-start}#sheet.high .pane{border-radius:0 0 24px 24px;padding:calc(var(--st) + 14px) 20px 20px;animation-name:down}
 @keyframes down{from{transform:translateY(-30%);opacity:0}}
+.undo{display:inline-flex;align-items:center;justify-content:center;justify-self:center;max-width:100%;min-width:0;min-height:36px;padding:0 14px 0 11px;border-radius:18px;background:var(--lac);box-shadow:inset 0 0 0 1px #f3e8d233;font-size:14px;font-weight:600;color:var(--dim);white-space:pre}.undo svg{flex:none;width:16px;height:16px;margin-right:7px}.undo span{flex:none}.undo i{font-style:normal;min-width:0;overflow:hidden;text-overflow:ellipsis}.winner .undo{margin-top:12px}
+.giveback{min-width:0;display:flex;justify-content:center;white-space:pre}.giveback i{font-style:normal;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#toasts p.note{justify-self:center;max-width:100%;border-radius:16px;text-align:center;font-weight:600;font-size:15px}
 .back{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 8px;margin:0 0 6px -6px;font-size:16px;font-weight:600;justify-self:start;text-shadow:0 1px 5px #000}.back svg{width:24px;height:24px}
 .place{font:700 20px/1 var(--serif);font-variant-numeric:lining-nums;color:var(--bone)}
 .feel{position:relative;width:100%;display:grid;justify-items:center}.feel .btn{width:100%}.feel label{position:absolute;inset:0;opacity:0;overflow:hidden;cursor:pointer;touch-action:manipulation}.feel input{position:absolute;inset:0;width:100%;height:100%;margin:0}

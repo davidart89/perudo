@@ -233,7 +233,7 @@ const Table = (() => {
     dealIn() { if (T.phase === 'roll' && !T.ev.length && !T.bids.length && T.players.length < 8 && !T.players.some(p => p.id === me.id)) put({ players: unique([...T.players, { id: me.id, name: me.name }]) }); },
     // A new game seats the bots afresh: people keep their order round the table, the bots are shuffled in among them.
     mixBots(ps) { const out = ps.filter(p => !isBot(p.id)), bots = ps.filter(p => isBot(p.id)); for (let k = bots.length - 1; k > 0; k--) { const j = rand(k + 1); [bots[k], bots[j]] = [bots[j], bots[k]]; } bots.forEach(b => out.splice(rand(out.length + 1), 0, b)); return out; },
-    deal() { const h = here(), people = h.filter(p => !isBot(p.id)).slice(0, 8), spare = h.filter(p => isBot(p.id)).slice(0, 8 - people.length), ps = this.mixBots(unique(h.filter(p => people.includes(p) || spare.includes(p)).map(p => ({ id: p.id, name: p.name })))); round({ game: Date.now(), players: ps, ev: [], first: rand(ps.length) }); },
+    deal() { const h = here(), people = h.filter(p => !isBot(p.id)).slice(0, 8), spare = h.filter(p => isBot(p.id)).slice(0, 8 - people.length), ps = this.mixBots(unique(h.filter(p => people.includes(p) || spare.includes(p)).map(p => ({ id: p.id, name: p.name })))); round({ game: Date.now(), players: ps, ev: [], first: rand(ps.length), undos: [], und: null, die: null }); }, // a new game gives everyone their undo back
     set(patch) { put(patch); },
     bid(i, q, f) { // the last word: only the player whose turn it is, and only a bid that beats the one before it on this table
       if (T.phase !== 'roll') return false; const g = Rules.gameState(T.players, T.ev.flat(), 5, { duel: T.duel }), last = T.bids[T.bids.length - 1] || null, now = last ? Rules.nextAlive(g.left, last.i) : g.starter == null ? T.first : g.starter;
@@ -243,9 +243,29 @@ const Table = (() => {
     rolled(rid) { sendMe({ rid, rolled: true, dice: null }); },
     show(rid, dice) { sendMe({ rid, rolled: true, dice }); },
     dudo() { if (T.phase === 'roll') put({ phase: 'open', by: me.id }); },
-    lose(i) { if (T.phase === 'open' || T.phase === 'pick') round({ ev: [...T.ev, [i]] }); },
-    undo() { if (T.ev.length) round({ phase: 'pick', ev: T.ev.slice(0, -1), undone: [T.ev[T.ev.length - 1], ...(T.undone || [])] }); },
-    redo() { if (T.phase === 'pick' && T.undone) round({ ev: [...T.ev, ...T.undone] }); },
+    lose(i) { if (T.phase === 'open' || T.phase === 'pick') { const rid = uid(); round({ rid, ev: [...T.ev, [i]], die: { rid, e: T.ev.length + 1 } }); } }, // die: this round began with that one die lost, so it can still be given back
+    // Undo is one step back. Only the latest thing that happened at the table can be undone, and only once: a bid (while nobody has bid or
+    // called since), a Perudo call (cups up, die not taken yet) or a lost die (until the next bid). T.und is the last undo: who did it and
+    // what it took back, for every phone to show, and the point the table was left at, which can't be stepped back from again.
+    // T.undos lists who has used their one undo, each marked with its game, so a deal from a phone on an older version (which leaves
+    // the list alone) still hands them back. Works out the same on every phone, from the table alone.
+    undoable() {
+      if (!seat || !T || !Array.isArray(T.players)) return null; const b = T.bids.length, e = T.ev.length, u = T.und, at = { rid: T.rid, b, e }, id = k => (T.players[k] || {}).id;
+      if (u && u.rid === T.rid && u.b === b && u.e === e) return null; // just undone: never a second step back
+      if (T.phase === 'open') return Object.assign(at, { kind: 'call', who: T.by });
+      if (T.phase !== 'roll') return null;
+      if (b) { const l = T.bids[b - 1]; return Object.assign(at, { kind: 'bid', who: id(l.i), q: l.q, f: l.f }); }
+      const d = T.die, last = T.ev[e - 1]; if (d && d.rid === T.rid && d.e === e && last && last.length === 1) return Object.assign(at, { kind: 'die', who: id(last[0]) }); // never someone leaving or being removed
+      return null;
+    },
+    get undid() { return !!(T && (T.undos || []).includes(T.game + ':' + me.id)); }, // my one undo for this game is used
+    undo(a) { // a: what the button showed. The table has the last word, like bid(): a tap that arrives late does nothing
+      const u = this.undoable(); if (!u || !a || a.kind !== u.kind || a.rid !== u.rid || a.b !== u.b || a.e !== u.e || this.undid || !T.players.some(p => p.id === me.id)) return false;
+      const undos = [...(T.undos || []).filter(x => String(x).startsWith(T.game + ':')), T.game + ':' + me.id], und = { k: uid(), by: me.id, kind: u.kind, who: u.who, q: u.q, f: u.f };
+      if (u.kind === 'bid') put({ bids: T.bids.slice(0, -1), undos, und: Object.assign(und, { rid: T.rid, b: u.b - 1, e: u.e }) }); // same dice, the turn goes back to the bidder
+      else { const rid = uid(), ev = u.kind === 'die' ? T.ev.slice(0, -1) : T.ev; round({ rid, ev, die: null, undos, und: Object.assign(und, { rid, b: 0, e: ev.length }) }); } // everyone rolls again, nobody loses, same starter
+      return true;
+    },
     remove(id) {
       const i = T.players.findIndex(p => p.id === id), g = Rules.gameState(T.players, T.ev.flat()), patch = id === me.id ? {} : { kicked: [...T.kicked, P[id] ? tag(P[id]) : id + ':0'] }; if (isBot(id) && T.bots) patch.bots = T.bots.filter(b => 'bot-' + b.k !== id);
       if (T.phase !== 'lobby' && i >= 0 && g.left[i] > 0 && g.winner == null) return round(Object.assign(patch, { ev: [...T.ev, Array(g.left[i]).fill(i)] }));

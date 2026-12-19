@@ -35,7 +35,7 @@ const thrown = n => Array.from({ length: n }, () => 1 + rand(6));
 let ticked = 0, steady = 0; // steady: awake and connected since
 function botsTurn() {
   const now = Date.now(); if (document.hidden || !Table.on || !Table.up || now - ticked > 2000) steady = now; ticked = now;
-  if (!Table.on || document.hidden || !$('#install').hidden) return; const linked = !Table.local; if (linked && !Table.keeps(now - steady)) return;
+  if (!Table.on || document.hidden || !$('#install').hidden) return; const linked = !Table.local; if (linked && !Table.keeps(now - steady)) return; if (!linked && $('#undoit') && !$('#sheet').hidden) return; // on your own, the bots wait while you decide about an undo
   const t = Table.t, g = tableGame(), P = t.players, quick = P.some((p, i) => g.left[i] && !botOf(p.id)) ? 1 : .45;
   if (t.phase === 'lobby') return;
   if (g.winner != null) { if (plan.key !== 'won' + t.rid) { plan = { key: 'won' + t.rid }; talked = 0; chatter(P[g.winner].id, 'win', 1); } return; }
