@@ -463,14 +463,16 @@ function drawCall() {
   if (!el.hidden) return;
   const by = t.players.find(p => p.id === t.by), l = t.tap ? lastBid() : null, me = t.by === Table.me.id;
   const n = by && (me ? Table.me : Table.note(by.id)) || {};
-  el.innerHTML = `<div>${Looks.art(n.cup, n.mark, 'callcup', !!by && isKing(by))}<p class="who-called">${me ? 'You called' : by ? esc(by.name) + ' called' : 'Someone called'}</p><p class="shout">Perudo!</p>${l ? `<p class="on-bid">on ${t.players[l.i].id === Table.me.id ? 'your bid' : esc(t.players[l.i].name) + '’s bid'}</p>${pluralDie(l.q, l.f)}` : ''}</div><button class="btn main">See the dice</button>`;
-  feel(el.querySelector('.btn')); $('#sheet').hidden = true; el.hidden = false; clearTimeout(callTimer); callTimer = setTimeout(seeDice, 2500); // opens by itself so nobody misses the count
+  el.innerHTML = `<div>${Looks.art(n.cup, n.mark, 'callcup', !!by && isKing(by))}<p class="who-called">${me ? 'You called' : by ? esc(by.name) + ' called' : 'Someone called'}</p><p class="shout">Perudo!</p>${l ? `<p class="on-bid">on ${t.players[l.i].id === Table.me.id ? 'your bid' : esc(t.players[l.i].name) + '’s bid'}</p>${pluralDie(l.q, l.f)}` : ''}</div><button class="btn main">See the dice</button>${undoB(true)}`;
+  feel(el.querySelector('.btn')); $('#sheet').hidden = true; el.hidden = false; clearTimeout(callTimer); callTimer = setTimeout(callOver, 2500); // opens by itself so nobody misses the count
 }
+function callOver() { if (asking()) { callTimer = setTimeout(callOver, 250); return; } seeDice(); } // the caller's own dice wait while they answer the undo question
+function trimCall() { const u = $('#call .undo'); if (u && !undoNow()) u.remove(); } // the undo on the Perudo screen goes the moment it can't be used
 function seeDice() {
   clearTimeout(callTimer); callTimer = 0; if (!Table.on || Table.t.phase !== 'open' || viewed === Table.t.rid) return drawCall();
   viewed = Table.t.rid; $('#call').hidden = true; Sound.reveal(cup.n || 5); buzz(40); if (tab === 'cup') drawCup(); else go('cup');
 }
-$('#call').onclick = e => { if (e.target.closest('button')) { Sound.init(); seeDice(); } };
+$('#call').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'undo') return tableAction('undo', b); Sound.init(); seeDice(); };
 const backTo = (a, label) => `<button class="back" data-a="${a}">${svg('back')}${label}</button>`;
 const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 function drawPill() {
@@ -526,7 +528,7 @@ function onTable(old) {
     // everyone keeps the result, ready for lifetime wins
     if (t.game) { const all = games, rest = all.filter(x => x.id !== t.game), was = all.find(x => x.id === t.game); if (g.winner != null) rest.push({ id: t.game, wid: t.players[g.winner].id, room: t.room, club: t.club || null, ended: was && was.winner === name(g.winner) ? was.ended : new Date().toISOString(), players: t.players.map(p => p.name), winner: name(g.winner), order: [g.winner, ...[...g.out].reverse()].map(name), linked: true }); if (g.winner != null || rest.length !== all.length) setGames(rest); }
   }
-  dress(); if (undoing && $('#undoit') && !$('#sheet').hidden && !sameUndo(undoNow(), undoing)) lateUndo(); // the game moved on while the question was up
+  dress(); trimCall(); if (asking() && !sameUndo(undoNow(), undoing)) lateUndo(); // the game moved on while the question was up
   if (hop && hop !== tab && !typed) { drawRuleCards(); const keep = !$('#confetti').hidden; go(hop); if (keep) $('#confetti').hidden = false; return; }
   if (tab === 'cup' && !peeking && !shaking) drawCup(); if (tab === 'score') drawScore(); if (tab === 'rules') drawRules(); drawRuleCards();
 }
@@ -625,12 +627,12 @@ function tableAction(a, b) {
     return Table.dudo();
   }
   if (a === 'dealin') { Sound.good(); return Table.dealIn(); }
-  if (a === 'lose') { if (b.dataset.rid === t.rid) Table.lose(+b.dataset.i); return; }
+  if (a === 'lose') { if (b.dataset.rid === t.rid) Table.lose(+b.dataset.i, !verdict(tableGame())); return; } // tapped by hand when the app has no verdict of its own: that tap can be taken back
   if (a === 'bid') {
     const g = tableGame(), i = seatNo(); if (b.dataset.rid !== t.rid || +b.dataset.n !== t.bids.length || t.phase !== 'roll' || turn(g) !== i || waiting().length || !choice || !Rules.canBid(lastBid(), choice, bidRules(g)).ok) return;
     const c = choice; choice = null; if (!Table.bid(i, c.q, c.f)) { Sound.bad(); drawCup(); } return;
   }
-  if (a === 'undo') { const u = undoNow(), d = b.dataset; if (u && sameUndo(u, { kind: d.k, rid: d.rid, b: +d.n, e: +d.e })) return undoSheet(u); return tab === 'score' ? drawScore() : drawCup(); } // the button was out of date: show what's true now
+  if (a === 'undo') { const u = undoNow(), d = b.dataset; if (u && sameUndo(u, { kind: d.k, rid: d.rid, b: +d.n, e: +d.e })) return undoSheet(u); trimCall(); return tab === 'score' ? drawScore() : drawCup(); } // the button was out of date: show what's true now
   if (a === 'leave') return leaveSheet();
   if (a === 'look') return openStyle(null);
   if (a === 'rules') return rulesSheet(null);
@@ -673,33 +675,41 @@ function leaveSheet(solo) {
   s.innerHTML = `<div class="pane center" role="dialog" aria-modal="true" aria-label="${label}">${sheetTop(h)}${why ? `<p class="dim" style="margin-top:6px">${why}</p>` : ''}<div class="stack"><button class="btn hot" data-a="${act}">${label}</button><button class="btn" data-a="close">Keep playing</button></div></div>`;
   s.classList.remove('look', 'high'); s.hidden = false;
 }
-/* ---------- undo: one step back ---------- */
-// For a wrong button press. Only the latest thing that happened at the table can be undone, and each player gets one undo a game.
+/* ---------- undo: a slip of the hand ---------- */
+// For a wrong button press, and only your own: your latest bid until the next player bids or calls, your Perudo call until your phone shows
+// the dice, or your own tap on who lost a die (where the app did not work it out) until the next round is rolled. One undo a game each.
 // The table decides what that is (Table.undoable); here it gets its words. The button, the question and the note all name the same thing.
 let undoing = null;
 const sameUndo = (a, b) => !!a && !!b && a.kind === b.kind && a.rid === b.rid && a.b === b.b && a.e === b.e;
-const undoNow = () => { const u = Table.on ? Table.undoable() : null; return u && seatNo() >= 0 && !Table.undid ? u : null; }; // what my Undo would take back, if I still have it
+const asking = () => !!undoing && !!$('#undoit') && !$('#sheet').hidden; // the undo question is up
+function undoNow() { // what my Undo would take back right now, if I still have it
+  const u = Table.on ? Table.undoable() : null; if (!u || seatNo() < 0 || Table.undid) return null;
+  if (u.kind === 'call' && viewed === u.rid) return null; // the dice are up on this phone: the round stands
+  if (u.kind === 'die' && tableGame().winner == null && !waiting().length) return null; // everyone has rolled again: the next round is on
+  return u;
+}
 function undoWords(u) { // pre + name + post, so a long name can be cut short and the action never is
-  const p = Table.t.players.find(x => x.id === u.who), mine = u.who === Table.me.id, nm = p && !mine ? esc(p.name) : '', bid = u.kind === 'bid' ? ` bid of ${Rules.say(u.q, u.f)}` : '';
-  const w = u.kind === 'bid' ? { pre: mine ? 'Undo your' + bid : 'Undo ', post: mine ? '' : '’s' + bid, then: `Everyone keeps their dice. The turn goes back to ${mine ? 'you' : nm}.` }
-    : u.kind === 'call' ? { pre: mine ? 'Undo your Perudo call' : nm ? 'Undo ' : 'Undo the Perudo call', post: nm ? '’s Perudo call' : '', then: 'Everyone rolls again. Nobody loses a die.' }
+  const p = Table.t.players.find(x => x.id === u.who), mine = u.who === Table.me.id, nm = p && !mine ? esc(p.name) : '';
+  const w = u.kind === 'bid' ? { pre: `Undo your bid of ${Rules.say(u.q, u.f)}`, post: '', then: 'Everyone keeps their dice and it is your turn again.' }
+    : u.kind === 'call' ? { pre: 'Undo your Perudo call', post: '', then: 'Everyone rolls again. Nobody loses a die.' }
     : { pre: mine ? 'Undo: get your die back' : 'Undo: give ', post: mine ? '' : '’s die back', then: `${tableGame().winner != null ? 'The game carries on. ' : ''}${mine ? 'You get' : nm + ' gets'} the die back and everyone rolls again.` };
   return Object.assign(w, { nm, text: w.pre + nm + w.post });
 }
-function undoB() { // slim, and only there while there is something to undo and this player still has their undo
-  const u = undoNow(); if (!u) return ''; const w = undoWords(u);
+function undoB(called) { // slim, and only there while this player's own slip can still be taken back and they still have their undo. A call's undo sits on the Perudo screen (called), the others on the Cup tab
+  const u = undoNow(); if (!u || (u.kind === 'call') !== !!called) return ''; const w = undoWords(u);
   return `<button class="undo" data-a="undo" data-k="${u.kind}" data-rid="${esc(u.rid)}" data-n="${u.b}" data-e="${u.e}" aria-label="${w.text}">${svg('undo')}<span>${w.pre}</span>${w.nm ? `<i>${w.nm}</i>` : ''}<span>${w.post}</span></button>`;
 }
 function undoSheet(u) {
   Sound.init(); Sound.tap(); const s = $('#sheet'), w = undoWords(u); undoing = u;
   s.innerHTML = `<div class="pane center" role="dialog" aria-modal="true" aria-label="Undo">${sheetTop(w.text + '?')}<p class="dim" style="margin-top:6px">${w.then}</p><p class="dim" style="margin-top:4px">This is your one undo for this game.</p><div class="stack"><button class="btn main" id="undoit" data-a="undoit">Undo</button><button class="btn" data-a="close">Never mind</button></div></div>`;
-  s.classList.remove('look', 'high'); s.hidden = false;
+  s.classList.remove('look', 'high'); s.classList.toggle('over', !$('#call').hidden); s.hidden = false; // over the Perudo screen, when the question is about a call
 }
 function lateUndo() { // someone bid, called or moved on first
   undoing = null; const s = $('#sheet'); Sound.bad();
   s.innerHTML = `<div class="pane center" role="dialog" aria-modal="true" aria-label="Too late to undo">${sheetTop('Too late to undo')}<p class="dim" style="margin-top:6px">The game has moved on. You still have your undo.</p><div class="stack"><button class="btn main" data-a="close">OK</button></div></div>`;
-  s.classList.remove('look', 'high'); s.hidden = false;
+  s.classList.remove('look', 'high', 'over'); s.hidden = false;
 }
+new MutationObserver(() => { const s = $('#sheet'); if (s.hidden) s.classList.remove('over'); }).observe($('#sheet'), { attributes: true, attributeFilter: ['hidden'] });
 function undoNote(u) { // what every phone says after an undo
   const me = Table.me.id, nm = id => (Table.t.players.find(p => p.id === id) || {}).name || 'Someone', I = u.by === me, own = u.who === u.by, whose = u.who === me ? 'your' : own ? 'their own' : nm(u.who) + '’s';
   if (u.kind === 'bid') return `${I ? 'You' : nm(u.by)} undid ${whose} bid of ${Rules.say(u.q, u.f)}.${I && own ? '' : u.who === me ? ' Your turn again.' : ''}`;
@@ -917,7 +927,7 @@ $('#sheet').onclick = e => {
   if (a === 'rules') { if (busy) return; return $('#sitdown') ? rulesSheet(() => chooseBots(false), 'mine') : rulesSheet(openOnline, 'new'); } // Table rules, from the bots chooser or Play online
   if (a === 'look') { if (busy) return; return openStyle($('#sitdown') ? () => chooseBots(false) : openOnline); } // Your look, from the bots chooser or Play online
   if (a === 'leave') return leaveSheet();
-  if (a === 'undoit') { const u = undoing; undoing = null; s.hidden = true; if (!Table.on || !Table.undo(u)) lateUndo(); return; } // the table has the last word
+  if (a === 'undoit') { const u = undoing; undoing = null; s.hidden = true; if (!Table.on || !sameUndo(undoNow(), u) || !Table.undo(u)) lateUndo(); return; } // the table has the last word
   if (a === 'leavebots') { s.hidden = true; return quitBots(); }
   if (a === 'endgame') { s.hidden = true; game = null; quip = ''; store.set('game', null); return drawScore(); }
   if (a === 'quick') { if (say(b.textContent)) s.hidden = true; return; } if (a === 'sendtyped') return sendTyped(); // a quick line drops you straight back in the game

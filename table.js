@@ -260,19 +260,20 @@ const Table = (() => {
     rolled(rid) { sendMe({ rid, rolled: true, dice: null }); },
     show(rid, dice) { sendMe({ rid, rolled: true, dice }); },
     dudo() { if (T.phase === 'roll') put({ phase: 'open', by: me.id }); },
-    lose(i) { if (T.phase === 'open' || T.phase === 'pick') { const rid = uid(); round({ rid, ev: [...T.ev, [i]], die: { rid, e: T.ev.length + 1 } }); } }, // die: this round began with that one die lost, so it can still be given back
-    // Undo is one step back. Only the latest thing that happened at the table can be undone, and only once: a bid (while nobody has bid or
-    // called since), a Perudo call (cups up, die not taken yet) or a lost die (until the next bid). T.und is the last undo: who did it and
-    // what it took back, for every phone to show, and the point the table was left at, which can't be stepped back from again.
+    lose(i, hand) { if (T.phase === 'open' || T.phase === 'pick') { const rid = uid(); round({ rid, ev: [...T.ev, [i]], die: hand ? { rid, e: T.ev.length + 1, by: me.id } : null }); } }, // hand: someone tapped who lost (the app could not work it out), so die says who tapped and they can take a mis-tap back
+    // Undo is for a slip of the hand, and only your own: your latest bid (until the next player bids or calls), your Perudo call (the app only
+    // offers it until your phone shows the dice) or your own tap on who lost a die, where the app did not work the loser out itself (until the
+    // next bid). Nobody can undo what another player or a bot did, and once the dice are counted the round stands. T.und is the last undo: who
+    // did it and what it took back, for every phone to show, and the point the table was left at, which can't be stepped back from again.
     // T.undos lists who has used their one undo, each marked with its game, so a deal from a phone on an older version (which leaves
-    // the list alone) still hands them back. Works out the same on every phone, from the table alone.
+    // the list alone) still hands them back. Phones on 2.6 to 2.8 can still undo someone else's bid or call, or give a die back after
+    // a round they ended themselves; this version shows the note and plays on.
     undoable() {
       if (!seat || !T || !Array.isArray(T.players)) return null; const b = T.bids.length, e = T.ev.length, u = T.und, at = { rid: T.rid, b, e }, id = k => (T.players[k] || {}).id;
-      if (u && u.rid === T.rid && u.b === b && u.e === e) return null; // just undone: never a second step back
-      if (T.phase === 'open') return Object.assign(at, { kind: 'call', who: T.by });
-      if (T.phase !== 'roll') return null;
-      if (b) { const l = T.bids[b - 1]; return Object.assign(at, { kind: 'bid', who: id(l.i), q: l.q, f: l.f }); }
-      const d = T.die, last = T.ev[e - 1]; if (d && d.rid === T.rid && d.e === e && last && last.length === 1) return Object.assign(at, { kind: 'die', who: id(last[0]) }); // never someone leaving or being removed
+      if (T.phase === 'open') return T.by === me.id ? Object.assign(at, { kind: 'call', who: me.id }) : null;
+      if (T.phase !== 'roll' || (u && u.rid === T.rid && u.b === b && u.e === e)) return null; // just undone: never a second step back
+      if (b) { const l = T.bids[b - 1]; return id(l.i) === me.id ? Object.assign(at, { kind: 'bid', who: me.id, q: l.q, f: l.f }) : null; }
+      const d = T.die, last = T.ev[e - 1]; if (d && d.by === me.id && d.rid === T.rid && d.e === e && last && last.length === 1) return Object.assign(at, { kind: 'die', who: id(last[0]) }); // never someone leaving or being removed
       return null;
     },
     get undid() { return !!(T && (T.undos || []).includes(T.game + ':' + me.id)); }, // my one undo for this game is used
@@ -280,7 +281,7 @@ const Table = (() => {
       const u = this.undoable(); if (!u || !a || a.kind !== u.kind || a.rid !== u.rid || a.b !== u.b || a.e !== u.e || this.undid || !T.players.some(p => p.id === me.id)) return false;
       const undos = [...(T.undos || []).filter(x => String(x).startsWith(T.game + ':')), T.game + ':' + me.id], und = { k: uid(), by: me.id, kind: u.kind, who: u.who, q: u.q, f: u.f };
       if (u.kind === 'bid') put({ bids: T.bids.slice(0, -1), undos, und: Object.assign(und, { rid: T.rid, b: u.b - 1, e: u.e }) }); // same dice, the turn goes back to the bidder
-      else { const rid = uid(), ev = u.kind === 'die' ? T.ev.slice(0, -1) : T.ev; round({ rid, ev, die: null, undos, und: Object.assign(und, { rid, b: 0, e: ev.length }) }); } // everyone rolls again, nobody loses, same starter
+      else { const rid = uid(), ev = u.kind === 'die' ? T.ev.slice(0, -1) : T.ev; round({ rid, ev, die: null, undos, und: Object.assign(und, { rid, b: 0, e: ev.length }) }); } // the dice may have been seen, so everyone rolls again; nobody loses, same starter
       return true;
     },
     remove(id) {
