@@ -91,7 +91,7 @@ const Table = (() => {
   };
   const sendT = () => T && !local() && Net.send('table', T, true);
   function sendMe(extra) {
-    if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name || 'Guest', cup: me.cup, mark: me.mark, bones: me.bones, bots: 1, dim: document.hidden ? 1 : 0, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
+    if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name || 'Guest', cup: me.cup, mark: me.mark, bones: me.bones, bots: 2, dim: document.hidden ? 1 : 0, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
     P[me.id] = mine; if (!local()) Net.send('p/' + me.id, mine, true);
   }
   function put(patch) { // change the shared table and tell everyone
@@ -106,6 +106,9 @@ const Table = (() => {
   const sendBot = p => { p.ts = Math.max(Date.now(), (p.ts || 0) + 1); p.seen = Date.now(); Net.send('p/' + p.id, Object.assign({}, p, { hand: undefined, seen: undefined }), true); };
   const saveCrew = () => store.set('crew', { room: T.room, notes: Object.fromEntries(Object.entries(P).filter(([id]) => isBot(id))) });
   let crewKey = '';
+  // Each phone's note says which bots it can play: bots 1 is the first five, 2 knows the six added in 2.7 (`since` in brain.js).
+  // A phone on an older version shows a newer bot as an ordinary player and would never move for it, so it must not be the one playing them.
+  const since = k => (Brain.BOTS[k] || {}).since || 1, fit = p => !!p && (p.bots || 0) >= Math.max(1, ...((T && T.bots) || []).map(b => since(b.k)));
   function crew() { // the keeper speaks for the bots
     if (!seat || !T || local() || T.keeper !== me.id) return; crewKey = T.room + JSON.stringify(T.bots || []);
     for (const b of T.bots || []) {
@@ -207,23 +210,25 @@ const Table = (() => {
     say(text) { text = String(text).trim().slice(0, 120); if (!seat || !T || !text || Date.now() - said < 600) return ''; said = Date.now(); Net.send('say', { k: uid(), id: me.id, room: T.room, text }, false); return text; },
     versus(name, bots, rules) { // sit down with the bots
       if (name != null) setName(name); const j = Date.now(); Net.close(); seat = { code: '', room: 'bots', joined: j, local: true }; store.set('seat', seat); mine = null; T = null; P = {};
-      bots.forEach((b, k) => { P[b.id] = Object.assign({}, b, { room: 'bots', joined: j + 1 + k, ts: j, seen: 9e15 }); }); store.set('bots', P);
+      bots.slice(0, this.BOTS).forEach((b, k) => { P[b.id] = Object.assign({}, b, { room: 'bots', joined: j + 1 + k, ts: j, seen: 9e15 }); }); store.set('bots', P);
       put(blank('bots', Object.assign({}, rules, { tap: true }))); sendMe(); changed(null); this.deal();
     },
     bot(id, patch) { if (!isBot(id) || !P[id] || !seat || (!local() && T.keeper !== me.id)) return; Object.assign(P[id], patch); if (local()) store.set('bots', P); else { sendBot(P[id]); saveCrew(); } if (seat) changed(T); },
     botCalls(id) { if ((local() || T.keeper === me.id) && T.phase === 'roll') put({ phase: 'open', by: id }); },
     botSays(id, text) { if (local() || !T) return; const k = uid(); heard.add(k); Net.send('say', { k, id, room: T.room, text }, false); },
     isBot, get bots() { return ((T && T.bots) || []).map(b => b.k); },
+    BOTS: 5, get botRoom() { return Math.max(0, Math.min(this.BOTS, 8 - here().filter(p => !isBot(p.id)).length)); }, // at most five bots, and eight seats in all with people first
     seatBots(keys) { // between games; whoever adds them, their phone plays them. Bots can't hear, so bids go through the app
-      const had = T.bots || [], j = Date.now(), bots = keys.map((k, i) => had.find(b => b.k === k) || { k, j: j + i });
+      keys = [...new Set(keys)].slice(0, this.botRoom); const had = T.bots || [], j = Date.now(), bots = keys.map((k, i) => had.find(b => b.k === k) || { k, j: j + i });
       put(Object.assign({ bots, keeper: me.id }, bots.length && !T.tap ? { tap: true, bids: [] } : {})); crew(); changed(T);
     },
     keeps(calm) { // is it this phone's job to play the bots? calm: how long it has been awake and connected
       if (!seat || !T || local() || calm < 1500) return false;
       if (T.keeper === me.id) { if (crewKey !== T.room + JSON.stringify(T.bots || [])) crew(); if (crewed() && !T.tap && T.phase !== 'open') put({ tap: true, bids: [] }); return crewed(); }
       if (!crewed()) return false; const k = P[T.keeper], gone = !k || k.left || k.room !== T.room || T.kicked.includes(tag(k));
+      if (!gone && !fit(k) && calm >= 3000) { const able = here().find(p => !isBot(p.id) && fit(p) && (p.id === me.id || !this.away(p.id))); if (able && able.id === me.id) { put({ keeper: me.id }); crew(); } return false; } // an older phone has the bots and doesn't know one of them: the first phone that does takes them
       if (gone ? calm < 6000 : calm < 15000 || !this.away(T.keeper)) return false; // only step in when sure it's them and not us
-      const next = here().find(p => !isBot(p.id) && (p.id === me.id || (p.bots && !this.away(p.id)))); if (next && next.id === me.id) { put({ keeper: me.id }); crew(); } return false;
+      const next = here().find(p => !isBot(p.id) && (p.id === me.id || (p.bots && fit(p) && !this.away(p.id)))); if (next && next.id === me.id) { put({ keeper: me.id }); crew(); } return false;
     },
     again() { if (T.phase !== 'lobby') round({}); }, // same round, fresh dice
     keep() { if (T && !T.club) put({ club: uid() }); },
@@ -233,7 +238,7 @@ const Table = (() => {
     dealIn() { if (T.phase === 'roll' && !T.ev.length && !T.bids.length && T.players.length < 8 && !T.players.some(p => p.id === me.id)) put({ players: unique([...T.players, { id: me.id, name: me.name }]) }); },
     // A new game seats the bots afresh: people keep their order round the table, the bots are shuffled in among them.
     mixBots(ps) { const out = ps.filter(p => !isBot(p.id)), bots = ps.filter(p => isBot(p.id)); for (let k = bots.length - 1; k > 0; k--) { const j = rand(k + 1); [bots[k], bots[j]] = [bots[j], bots[k]]; } bots.forEach(b => out.splice(rand(out.length + 1), 0, b)); return out; },
-    deal() { const h = here(), people = h.filter(p => !isBot(p.id)).slice(0, 8), spare = h.filter(p => isBot(p.id)).slice(0, 8 - people.length), ps = this.mixBots(unique(h.filter(p => people.includes(p) || spare.includes(p)).map(p => ({ id: p.id, name: p.name })))); round({ game: Date.now(), players: ps, ev: [], first: rand(ps.length), undos: [], und: null, die: null }); }, // a new game gives everyone their undo back
+    deal() { const h = here(), people = h.filter(p => !isBot(p.id)).slice(0, 8), spare = h.filter(p => isBot(p.id)).slice(0, Math.min(this.BOTS, 8 - people.length)), ps = this.mixBots(unique(h.filter(p => people.includes(p) || spare.includes(p)).map(p => ({ id: p.id, name: p.name })))); round({ game: Date.now(), players: ps, ev: [], first: rand(ps.length), undos: [], und: null, die: null }); }, // a new game gives everyone their undo back
     set(patch) { put(patch); },
     bid(i, q, f) { // the last word: only the player whose turn it is, and only a bid that beats the one before it on this table
       if (T.phase !== 'roll') return false; const g = Rules.gameState(T.players, T.ev.flat(), 5, { duel: T.duel }), last = T.bids[T.bids.length - 1] || null, now = last ? Rules.nextAlive(g.left, last.i) : g.starter == null ? T.first : g.starter;
@@ -274,6 +279,7 @@ const Table = (() => {
     async leave() {
       if (local()) return drop('');
       going = true;
+      if (crewed()) { const stay = here().filter(p => !isBot(p.id) && p.id !== me.id); if (stay.length) for (const b of [...T.bots]) if (!stay.some(p => (p.bots || 0) >= since(b.k))) this.remove('bot-' + b.k); } // nobody left who can play this bot: it leaves with me
       this.remove(me.id); const last = here().filter(p => !isBot(p.id)).length < 2; if (last) put({ closed: true }); sendMe({ left: true, dice: null });
       await new Promise(r => setTimeout(r, 250)); going = false; drop('');
     }

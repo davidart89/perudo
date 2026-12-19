@@ -6,17 +6,36 @@ function chatter(id, kind, odds) { // a bit of table talk, never two at once
 }
 // The same list picks who to play alone, and who fills the empty seats at a table with friends.
 $('#versus').onclick = () => chooseBots(false);
+const NUM = ['no', 'one', 'two', 'three', 'four', 'five'], cap1 = w => w[0].toUpperCase() + w.slice(1), deck = a => a.map(k => [Math.random(), k]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
 function chooseBots(linked) {
-  Sound.init(); Sound.tap(); const s = $('#sheet'); s.classList.remove('high', 'look'); let picked = linked ? Table.bots : rivals;
-  const room = linked ? Math.max(0, 8 - Table.here().filter(p => !Table.isBot(p.id)).length) : 8;
-  s.innerHTML = `<div class="pane" role="dialog" aria-modal="true" aria-label="${linked ? 'Add bots' : 'Play the bots'}"><div class="top"><h2>${linked ? 'Add bots' : 'Play the bots'}</h2><button class="icon" data-a="close" aria-label="Close">${svg('x')}</button></div>${linked ? '' : nameField('Guest') + lookRow() + '<h3 class="vs">Who’s at the table?</h3>'}<p class="dim">Fair dice for everyone. Bots can’t see yours, and they play to type.${linked ? ' Everyone taps their bids when bots play.' : ''}</p>
-    ${Object.keys(Brain.BOTS).map(k => { const o = Brain.BOTS[k]; return `<button class="rival" role="checkbox" data-rival="${k}">${Looks.art(o.cup, '')}<span>${o.name}<i>${o.level}</i><small>${o.about}</small></span></button>`; }).join('')}<button class="btn main" id="sitdown" style="width:100%;margin-top:14px"></button></div>`;
-  const draw = () => { s.querySelectorAll('.rival').forEach(b => { const on = picked.includes(b.dataset.rival); b.setAttribute('aria-checked', on); b.disabled = linked && !on && picked.length >= room; }); const n = picked.length, go = $('#sitdown');
+  Sound.init(); Sound.tap(); const s = $('#sheet'); s.classList.remove('high', 'look'); const K = Object.keys(Brain.BOTS), cap = linked ? Table.botRoom : Table.BOTS; // five bots at most, and eight seats with friends first
+  let picked = (linked ? Table.bots : rivals).filter(k => Brain.BOTS[k]).slice(0, cap), many = Math.max(1, Math.min(store.get('surprise', 3), cap)), chip = '';
+  const row = k => { const o = Brain.BOTS[k]; return `<button class="rival" role="checkbox" data-rival="${k}">${Looks.art(o.cup, o.mark)}<span>${o.name}<i>${o.level}</i><small>${o.about}</small></span></button>`; };
+  s.innerHTML = `<div class="pane pick" role="dialog" aria-modal="true" aria-label="${linked ? 'Add bots' : 'Play the bots'}"><div class="top"><h2>${linked ? 'Add bots' : 'Play the bots'}</h2><button class="icon" data-a="close" aria-label="Close">${svg('x')}</button></div>${linked ? '' : nameField('Guest') + lookRow() + '<h3 class="vs">Who’s at the table?</h3>'}<p class="dim">Fair dice for everyone. Bots can’t see yours, and they play to type.${linked ? ' Everyone taps their bids when bots play.' : ''}</p>
+    <div class="quick" role="group" aria-label="Set a table">${[['easy', 'Easy table'], ['medium', 'Medium table'], ['hard', 'Hard table']].map(([k, l]) => `<button data-set="${k}" aria-pressed="false">${l}</button>`).join('')}</div>
+    <div class="lucky"><div class="step" role="group" aria-label="How many bots"><button data-n="-1" aria-label="One fewer bot">−</button><b id="many"></b><button data-n="1" aria-label="One more bot">+</button></div><button class="btn" data-set="surprise" id="surprise" aria-pressed="false">Surprise me</button></div>
+    <div class="rivals">${[...picked, ...K.filter(k => !picked.includes(k))].map(row).join('')}</div><div class="foot"><p id="botnote" aria-live="polite"></p><button class="btn main" id="sitdown"></button></div></div>`;
+  const pane = s.querySelector('.pane'), list = s.querySelector('.rivals'), el = k => list.querySelector(`[data-rival="${k}"]`);
+  const draw = () => { const n = picked.length, go = $('#sitdown'), more = cap - n;
+    s.querySelectorAll('.rival').forEach(b => { const on = picked.includes(b.dataset.rival); b.setAttribute('aria-checked', on); b.disabled = !on && n >= cap; });
+    s.querySelectorAll('[data-set]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.set === chip); b.disabled = !cap; }); $('#many').textContent = many; s.querySelector('[data-n="-1"]').disabled = many <= 1; s.querySelector('[data-n="1"]').disabled = many >= cap;
+    $('#botnote').textContent = !cap ? 'The table is full. Friends get the seats first.' : more > 0 ? n ? `${cap1(NUM[n])} picked. Room for ${NUM[more]} more.` : cap < Table.BOTS ? `Room for ${NUM[cap]} ${cap === 1 ? 'bot' : 'bots'}. Friends get the seats first.` : 'Up to five bots.' : cap < Table.BOTS ? `Eight seats, friends first: room for ${NUM[cap]} ${cap === 1 ? 'bot' : 'bots'}.` : 'Five bots is the limit.';
     if (linked) { go.disabled = !n && !Table.bots.length; go.textContent = n ? `Play with ${n === 1 ? Brain.BOTS[picked[0]].name : n + ' bots'}` : Table.bots.length ? 'Play without bots' : 'Pick at least one'; }
-    else { go.disabled = !n; go.textContent = n ? n === 1 ? `Play ${Brain.BOTS[picked[0]].name}` : `Play all ${n}` : 'Pick at least one'; } };
-  s.querySelectorAll('.rival').forEach(b => { b.onclick = () => { const k = b.dataset.rival; picked = picked.includes(k) ? picked.filter(x => x !== k) : [...picked, k]; if (!linked) store.set('rivals', rivals = picked); Sound.tap(); draw(); }; });
+    else { go.disabled = !n; go.textContent = n ? n === 1 ? `Play ${Brain.BOTS[picked[0]].name}` : `Play these ${n}` : 'Pick at least one'; } };
+  const keep = () => { if (!linked) store.set('rivals', rivals = picked); };
+  // One tap sets a table. Whoever sat down goes to the top of the list, lit up, so their level and habit are in view before Play.
+  const lv = (...l) => K.filter(k => l.includes(Brain.BOTS[k].level)), one = a => deck(a).slice(0, 1), sets = {
+    easy: () => [...deck(lv('Easy')), ...one(K.filter(k => Brain.BOTS[k].soft))], medium: () => deck([...one(lv('Easy')), ...one(lv('Medium')), ...one(lv('Tough'))]),
+    hard: () => deck(lv('Tough', 'Toughest')).slice(0, 3), surprise: () => deck(K).slice(0, many) };
+  const seat = kind => { const was = [...picked].sort().join(); let next = picked; for (let i = 0; i < 8; i++) { next = sets[kind]().slice(0, cap); if ([...next].sort().join() !== was) break; } // a second tap brings someone new where it can
+    picked = next; chip = kind; keep(); Sound.tap(); list.prepend(...picked.map(el)); list.scrollTop = 0; draw();
+    picked.forEach(k => { const b = el(k); b.classList.remove('sat'); void b.offsetWidth; b.classList.add('sat'); });
+    if (pane.scrollHeight > pane.clientHeight + 4) pane.scrollTo({ top: s.querySelector('.quick').offsetTop - 10, behavior: calm ? 'auto' : 'smooth' }); }; // a short phone scrolls the whole sheet: bring the list up
+  s.querySelectorAll('[data-set]').forEach(b => { b.onclick = () => seat(b.dataset.set); });
+  s.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { many = Math.max(1, Math.min(cap, many + +b.dataset.n)); store.set('surprise', many); Sound.tap(); draw(); }; });
+  s.querySelectorAll('.rival').forEach(b => { b.onclick = () => { const k = b.dataset.rival; picked = picked.includes(k) ? picked.filter(x => x !== k) : [...picked, k].slice(0, cap); chip = ''; keep(); Sound.tap(); draw(); }; });
   $('#sitdown').onclick = e => {
-    e.stopPropagation(); s.hidden = true; if (linked) { if (Table.on && tableFree()) { Sound.good(); Table.seatBots(picked.slice(0, room)); } return; }
+    e.stopPropagation(); s.hidden = true; if (linked) { if (Table.on && tableFree()) { Sound.good(); Table.seatBots(picked); } return; }
     const name = $('#myname').value.trim().slice(0, 16); draftName = null;
     // Typing leaves iPhone's shake-to-undo armed. Clear it with a quick reload, then sit down.
     if (typed) { let ok = false; try { sessionStorage.setItem('versus', name); sessionStorage.setItem('browser', '1'); ok = true; } catch (x) {} if (ok) return location.reload(); }
@@ -25,7 +44,7 @@ function chooseBots(linked) {
   draw(); s.hidden = false;
 }
 function sitBots(name) { // name: yours, the same one Play online uses; left empty you are Guest
-    plan = { key: '' }; quip = ''; const seats = rivals.map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]); // a new seating order each time
+    plan = { key: '' }; quip = ''; const seats = rivals.filter(k => Brain.BOTS[k]).slice(0, Table.BOTS).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]); // a new seating order each time
     Table.versus(name, seats.map(k => { const o = Brain.BOTS[k]; return { id: 'bot-' + k, name: o.name, cup: o.cup, bones: o.bones, mark: o.mark }; }), { anyone: store.get('anyone', true), strict: store.get('strict', false), duel: store.get('duel', false), look: store.get('look', 'rosewood') });
 }
 function quitBots() { quip = ''; plan = { key: '' }; Table.leave(); } // after the Leave game sheet (leaveSheet in app.js)

@@ -4,17 +4,34 @@
   const R = typeof module !== 'undefined' ? require('./rules.js') : root.Rules;
   // fear: how much losing a die puts them off a shaky bid. doubt: lean towards calling. noise: how often they misjudge.
   // trust: how much they believe other people's bids. bluff: pull towards faces they don't hold. butt: calls out of turn.
+  // jump: likes raising by more than one (below zero: the smallest raise). follow: pull towards the last bid's face.
+  // fav, favor: a favourite face and how hard they lean on it. tilt: bolder and crosser with every die they have lost.
+  // since: 2 marks the bots added in 2.7. A phone on an older version can't play them, so it is never left to run them (table.js).
+  // soft: one of the gentler Mediums, fit for an "Easy table".
+  // aim: out of turn they call a bid they give less than this chance (left out: .16 + butt * .3), and butt is how often they then do.
   const BOTS = {
-    accountant: { name: 'Accountant', cup: 'tan', bones: 'bone', mark: 'ACC', level: 'Tough', trait: 'Rarely bluffs', about: 'Plays the odds and rarely bluffs. Their bids are usually good.', fear: 1.0, doubt: 0, noise: 0.04, trust: 0.1, bluff: 0, butt: .05, pace: 1.15,
+    accountant: { name: 'Accountant', cup: 'tan', bones: 'bone', mark: 'ACC', level: 'Tough', trait: 'Rarely bluffs', about: 'Plays the odds and rarely bluffs.', fear: 1.0, doubt: 0, noise: 0.04, trust: 0.2, bluff: 0, butt: .05, pace: 1.15,
       say: { bid: ['The numbers support this.', 'Statistically sound.'], call: ['That does not add up.', 'I’ve checked. No.'], lose: ['An outlier.', 'Within the margin of error.'], gloat: ['As forecast.'], win: ['Exactly as projected.'] } },
-    liar: { name: 'Liar', cup: 'black', bones: 'red', mark: 'LIE', level: 'Medium', trait: 'Lies a lot', about: 'Lies a lot. Don’t be shy about calling Perudo.', fear: .42, doubt: -.12, noise: .07, trust: .15, bluff: .3, butt: .03, pace: .85,
+    liar: { name: 'Liar', cup: 'black', bones: 'red', mark: 'LIE', level: 'Medium', soft: true, trait: 'Lies a lot', about: 'Lies a lot. Don’t be shy about calling Perudo.', fear: .42, doubt: -.12, noise: .07, trust: .15, bluff: .3, butt: .03, pace: .85,
       say: { bid: ['Honest to God.', 'Would I lie to you?', 'Look at this face.'], call: ['Takes one to know one.', 'Nice try.'], lose: ['I was misquoted.', 'Worth it.'], gloat: ['You believed me?'], win: ['And I told the truth once.'] } },
-    hothead: { name: 'Hothead', cup: 'oxblood', bones: 'black', mark: 'HOT', level: 'Medium', trait: 'Calls too early', about: 'Calls Perudo too early. Bid what you really have.', fear: .8, doubt: 0.2, noise: 0.06, trust: 0.2, bluff: .05, butt: 0.16, pace: .6,
+    hothead: { name: 'Hothead', cup: 'oxblood', bones: 'black', mark: 'HOT', level: 'Medium', trait: 'Calls too early', about: 'Calls Perudo too early. Bid what you really have.', fear: .6, doubt: 0.16, noise: 0.08, trust: 0.2, bluff: .05, butt: 0.25, pace: .6,
       say: { bid: ['Come on then!', 'Keep up!'], call: ['RUBBISH.', 'No way. NO WAY.', 'Lift them. Now.'], lose: ['This table is rigged.', 'Who shook these?!'], gloat: ['HA!'], win: ['SIT DOWN.'] } },
-    granny: { name: 'Granny', cup: 'wood', bones: 'sea', mark: 'GRN', level: 'Toughest', trait: 'Hard to fool', about: 'The one to beat. Reads your bids and picks her moments.', fear: 1.15, doubt: .03, noise: 0, trust: 0.5, bluff: 0.04, butt: 0.06, pace: 1,
+    granny: { name: 'Granny', cup: 'wood', bones: 'sea', mark: 'GRN', level: 'Toughest', trait: 'Hard to fool', about: 'The one to beat. Picks her moments.', fear: 1.15, doubt: .03, noise: 0, trust: 0.5, bluff: 0.04, butt: 0.06, pace: 1,
       say: { bid: ['Only if you’re sure, dear.', 'Ooh, I’ll have a go.'], call: ['Oh sweetheart, no.', 'Let’s see them, love.'], lose: ['Silly me.', 'You’re getting good, dear.'], gloat: ['Biscuit?'], win: ['Same time next week?'] } },
-    tourist: { name: 'Rookie', cup: 'copper', bones: 'brass', mark: 'RKE', level: 'Easy', trait: 'Makes mistakes', about: 'New to the game and makes mistakes. Good to learn on.', fear: .6, doubt: .02, noise: 0.42, trust: 0.3, bluff: .08, butt: .02, pace: 1.3,
-      say: { bid: ['Is this how you do it?', 'A big number, yes?'], call: ['I say the word now? Perudo!', 'Perudo! Correct?'], lose: ['Is that good?', 'So I have fewer. Good?'], gloat: ['I did a thing!'], win: ['What did I win?'] } }
+    tourist: { name: 'Rookie', cup: 'copper', bones: 'brass', mark: 'RKE', level: 'Easy', trait: 'Makes mistakes', about: 'New to the game. Good to learn on.', fear: .6, doubt: .02, noise: 0.48, trust: 0.3, bluff: .08, butt: .02, pace: 1.3,
+      say: { bid: ['Is this how you do it?', 'A big number, yes?'], call: ['I say the word now? Perudo!', 'Perudo! Correct?'], lose: ['Is that good?', 'So I have fewer. Good?'], gloat: ['I did a thing!'], win: ['What did I win?'] } },
+    gambler: { since: 2, name: 'Gambler', cup: 'oxblood', bones: 'red', mark: 'GMB', level: 'Medium', trait: 'Raises big', about: 'Raises big and hopes. Call the jumps.', fear: .55, doubt: -.1, noise: .08, trust: .2, bluff: .1, butt: .02, pace: .7, jump: .08,
+      say: { bid: ['Double it.', 'Fortune favours me.', 'Let it ride.', 'I’ve got a feeling.', 'Go big or go home.', 'The dice owe me.'], call: ['Even I wouldn’t.', 'Too rich for me.', 'I’ll take those odds.', 'No one’s that lucky.', 'I’ll bet against that.'], lose: ['Easy come.', 'Next one’s mine.', 'That was the warm-up.', 'Can’t win them all.', 'A minor setback.'], gloat: ['Pays to play.', 'House wins.', 'Never in doubt.', 'I’ll take that.', 'Luck? Skill.'], win: ['Told you I was due.', 'Cash me out.', 'Always bet on me.', 'And they said quit while ahead.', 'Same again tomorrow?'] } },
+    sheep: { since: 2, name: 'Sheep', cup: 'wood', bones: 'bone', mark: 'SHP', level: 'Easy', trait: 'Follows the face', about: 'Follows the last face and hardly ever calls.', fear: .65, doubt: -.06, noise: .1, trust: 1.1, bluff: 0, butt: 0, pace: 1.1, follow: .12,
+      say: { bid: ['What they said, plus one.', 'Same again, please.', 'I’ll go with that.', 'If everyone else thinks so.', 'Sounds right to me.', 'Me too. One more.'], call: ['Sorry. Perudo. Sorry.', 'I think I have to. Perudo?', 'Is it rude to call?', 'Um. No?', 'Nobody else was going to.'], lose: ['I knew I shouldn’t have.', 'That’s what I get.', 'I should have followed.', 'Oh dear.', 'Back in line.'], gloat: ['Oh. I was right?', 'I didn’t mean to.', 'Sorry about that.', 'Was that all right?', 'Lucky guess.'], win: ['Oh! Was that me?', 'I just went along with it.', 'Everyone else left.', 'Does this mean I lead now?', 'I’d like to thank the others.'] } },
+    sniper: { since: 2, name: 'Sniper', cup: 'black', bones: 'black', mark: 'SNP', level: 'Tough', trait: 'Calls out of turn', about: 'Quiet until you slip, then calls out of turn.', fear: 1.0, doubt: -.08, noise: .02, trust: .6, bluff: 0, butt: .95, aim: .24, pace: 1.2,
+      say: { bid: ['Hm.', 'Fine.', 'Go on.', 'Noted.', 'Carry on.', 'Mm-hm.'], call: ['There it is.', 'Now.', 'Got you.', 'Too far.', 'That one.', 'I’ve been waiting.'], lose: ['Wind.', 'Missed.', 'Misjudged.', 'Rare.', 'Reloading.'], gloat: ['One shot.', 'Called it.', 'Patience.', 'As expected.', 'Next.'], win: ['Clean.', 'Done.', 'Job finished.', 'Pack it up.', 'No wasted words.'] } },
+    mouse: { since: 2, name: 'Mouse', cup: 'tan', bones: 'brass', mark: 'MSE', level: 'Medium', soft: true, trait: 'Smallest raises', about: 'Smallest raise every time. Calls a lot.', fear: 1.5, doubt: .34, noise: .05, trust: .5, bluff: 0, butt: 0, pace: 1.25, jump: -.08,
+      say: { bid: ['Just one more, if that’s all right.', 'Only a little one.', 'One more. That’s plenty.', 'Nothing rash.', 'A small step.', 'I’ll just nudge it.'], call: ['I really don’t think so.', 'That’s too many for me.', 'Oh, that can’t be right.', 'I’d rather see them.', 'No. Sorry, no.', 'Much too high.'], lose: ['Oh no.', 'I knew it was too much.', 'Oh dear, oh dear.', 'That’ll teach me.', 'I should have stayed home.'], gloat: ['Oh! I was right.', 'I did say.', 'Careful pays.', 'Well, goodness.', 'Phew.'], win: ['Goodness.', 'Little by little.', 'I hardly dared.', 'Me? Really?', 'Slow and careful.'] } },
+    sore: { since: 2, name: 'Sore Loser', cup: 'tan', bones: 'red', mark: 'SOR', level: 'Medium', trait: 'Wilder as dice go', about: 'Steady at five dice. Wilder with every one lost.', fear: 1.0, doubt: -.04, noise: .05, trust: .2, bluff: .02, butt: .04, pace: .9, tilt: .3,
+      say: { bid: ['Fine.', 'Whatever.', 'Happy now?', 'There. Bid.', 'Don’t rush me.', 'If I must.'], call: ['Oh, come ON.', 'No. Absolutely not.', 'You’re making that up.', 'Prove it.', 'As if.', 'Show me. Now.'], lose: ['That’s not fair.', 'I wasn’t ready.', 'These dice are broken.', 'That doesn’t count.', 'Someone nudged the table.', 'Best of three.'], gloat: ['See? SEE?', 'Not so clever now.', 'About time.', 'Told you.', 'Write that down.'], win: ['Finally, justice.', 'As it should be.', 'I’d like that noted.', 'And nobody cheated this time.', 'Fair at last.'] } },
+    salt: { since: 2, name: 'Old Salt', cup: 'copper', bones: 'sea', mark: 'SLT', level: 'Tough', trait: 'Swears by sixes', about: 'Swears by sixes. Believe about two in three.', fear: .9, doubt: 0, noise: .02, trust: .5, bluff: 0, butt: .05, pace: 1, fav: 6, favor: .18,
+      say: { bid: ['Sixes. Always sixes.', 'Steady as she goes.', 'I’ve seen this tide before.', 'Trust an old hand.', 'A fair wind, this one.', 'Aye, that’ll hold.'], call: ['Not in these waters.', 'That won’t float.', 'I smell a squall.', 'You’re all at sea.', 'Belay that.', 'Never seen it. Never will.'], lose: ['The sea gives, the sea takes.', 'Rough crossing.', 'Lost worse off the Cape.', 'A leak, nothing more.', 'Man overboard. Me.'], gloat: ['Old hands know.', 'Read you like a chart.', 'Calm seas.', 'Seen it a hundred times.', 'That’s experience, that.'], win: ['Forty years of this.', 'Home and dry.', 'Still seaworthy.', 'Drinks are on the losers.', 'Fair winds, all.'] } }
   };
   const tail = (n, p, k) => { // chance of at least k out of n
     if (k <= 0) return 1; if (k > n) return 0; let t = Math.pow(1 - p, n), s = 0;
@@ -29,15 +46,17 @@
   }
   function decide(v, o, rnd) {
     const total = v.left.reduce((a, n) => a + n, 0), last = v.bids[v.bids.length - 1] || null, rules = { strict: v.strict, palifico: v.palifico, total }, shake = () => (rnd() + rnd() - 1) * o.noise;
-    const pLast = last ? truth(v, o, last) : 1, call = last ? .7 * (1 - pLast) - pLast + o.doubt + shake() : -9;
-    if (!v.turn) return { call: !!last && last.i !== v.me && pLast < .16 + o.butt * .3 && rnd() < o.butt, close: false };
-    let best = null, score = -99; const top = last ? Math.min(total, last.q + 2) : Math.min(total, Math.ceil(total / 2) + 1);
+    const hot = (o.tilt || 0) * Math.max(0, 5 - v.dice.length), fear = Math.max(.15, o.fear - hot), doubt = o.doubt + hot * .15, bluff = o.bluff + hot * .3; // tilt: counts only their own lost dice
+    const pLast = last ? truth(v, o, last) : 1, call = last ? .7 * (1 - pLast) - pLast + doubt + shake() : -9;
+    if (!v.turn) return { call: !!last && last.i !== v.me && pLast < (o.aim || .16 + o.butt * .3) && rnd() < o.butt, close: false };
+    let best = null, score = -99; const top = last ? Math.min(total, last.q + (o.jump > 0 ? 3 : 2)) : Math.min(total, Math.ceil(total / 2) + 1);
     for (let q = 1; q <= top; q++) for (let f = 2; f <= 6; f++) { // nobody bids on ones
       const b = { q, f }; if (!R.canBid(last, b, rules).ok) continue;
       const pT = truth(v, o, b), p = v.palifico || f === 1 ? 1 / 6 : 1 / 3, c = Math.min(.95, Math.max(.04, 1 - smooth(total, p, q - .4))); // c: how likely someone is to call it
-      let s = c * pT * .5 - c * (1 - pT) * o.fear - .05 + shake();
+      let s = c * pT * .5 - c * (1 - pT) * fear - .05 + shake();
       if (!last) s -= .05 * Math.abs(q - Math.max(1, Math.round(total * p * .7))); // open somewhere interesting
-      if (o.bluff && !v.dice.includes(f) && f !== 1) s += o.bluff * (.3 + .4 * rnd());
+      if (bluff && !v.dice.includes(f) && f !== 1) s += bluff * (.3 + .4 * rnd());
+      if (o.jump && last) s += o.jump * (q - last.q - 1); if (o.follow && last && f === last.f) s += o.follow; if (o.favor && f === o.fav) s += o.favor; // only ever added to a bid the rules allow
       if (s > score) { score = s; best = b; }
     }
     if (!best) return { call: !!last, close: false };
