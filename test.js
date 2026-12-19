@@ -20,6 +20,7 @@ assert(!canBid(null, { q: 2, f: 1 }, O).ok); assert(!canBid(null, { q: 2, f: 1 }
 assert.deepEqual(suggest({ q: 3, f: 4 }, O), { q: 4, f: 4 }); assert.equal(suggest({ q: 10, f: 6 }, O), null); assert.deepEqual(suggest({ q: 4, f: 6 }, O), { q: 5, f: 6 });
 for (let q = 1; q <= 10; q++) for (let f = 2; f <= 6; f++) { const s = suggest({ q, f }, O); assert(!s || s.f !== 1); }
 for (let q = 1; q <= 10; q++) for (let f = 1; f <= 6; f++) for (const strict of [true, false]) { const s = suggest({ q, f }, { total: 10, strict }); assert(!s || canBid({ q, f }, s, { total: 10, strict }).ok); }
+assert.deepEqual(suggest(null, O), { q: 1, f: 2 }); assert.deepEqual(suggest(null, O, [1, 3, 3, 6]), { q: 1, f: 3 }); assert.deepEqual(suggest(null, O, [2, 2, 5, 5, 1]), { q: 1, f: 5 }); assert.deepEqual(suggest(null, O, [1, 1]), { q: 1, f: 2 });
 assert.equal(count([1, 1, 4, 4, 5], 4), 4); assert.equal(count([1, 1, 4, 4, 5], 4, true), 2); assert.equal(count([1, 1, 4], 1), 2);
 assert.equal(nextAlive([5, 0, 2], 0), 2); assert.equal(nextAlive([5, 0, 2], 2), 0);
 // the number always goes up, whatever the face or rule

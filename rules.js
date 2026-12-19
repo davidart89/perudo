@@ -18,8 +18,9 @@
     return next.f === 1 ? { ok: false, why: 'Ones are wild, so nobody bids on them.' } : { ok: true, why: '' };
   }
   // The smallest sensible raise to offer first, or null if nothing higher is possible.
-  function suggest(last, o) {
-    if (!last) return { q: Math.max(1, Math.round(o.total / 4)), f: 2 };
+  // The lowest legal bid. To open: one of the face you hold most (twos to sixes, the higher face on a tie).
+  function suggest(last, o, hand) {
+    if (!last) { let f = 2; for (let k = 3; k <= 6; k++) if ((hand || []).filter(d => d === k).length >= (hand || []).filter(d => d === f).length && (hand || []).includes(k)) f = k; return { q: 1, f }; }
     const tries = [{ q: last.q + 1, f: last.f }];
     for (let q = 1; q <= o.total; q++) for (let f = 2; f <= 6; f++) tries.push({ q, f });
     return tries.find(b => canBid(last, b, o).ok) || null;

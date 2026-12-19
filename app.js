@@ -17,13 +17,16 @@ let peekEnd = 0; // a tap just after peeking is probably a slip
 let cup = Table.on ? store.get('mcup', { phase: 'ready', n: 5, dice: [] }) : store.get('cup', { phase: 'ready', n: 5, dice: [] });
 let armed = false, motion = 'unknown', shaking = false, peeking = false, line = '';
 const stage = $('#stage');
-const SLOTS = { 1: [[180, 330]], 2: [[122, 328], [238, 332]], 3: [[92, 322], [180, 346], [268, 322]], 4: [[118, 284], [242, 284], [118, 376], [242, 376]], 5: [[92, 284], [180, 284], [268, 284], [134, 374], [226, 374]] };
+const SLOTS = { 1: [[180, 330]], 2: [[122, 328], [238, 332]], 3: [[84, 320], [180, 346], [276, 320]], 4: [[122, 276], [238, 278], [124, 376], [236, 374]], 5: [[84, 278], [180, 272], [276, 278], [130, 374], [230, 374]] };
+const DIE = 169, BODY = [[40, 46], [45, 51], [44, 49], [39, 44]].map(b => b.map(n => n * DIE / 184)); // drawn size, and half the solid body of each of the four poses
+const touching = ds => ds.some((a, i) => ds.some((b, j) => j > i && Math.abs(a.x - b.x) < BODY[a.v][0] + BODY[b.v][0] + 5 && Math.abs(a.y - b.y) < BODY[a.v][1] + BODY[b.v][1] + 5));
 const save = () => store.set(Table.on ? 'mcup' : 'cup', cup);
 const canRoll = () => cup.phase === 'ready' && cup.n > 0 && (!Table.on || Table.t.phase === 'roll');
 
 function roll() {
   const faces = Array.from({ length: cup.n }, () => 1 + rand(6)).sort((a, b) => a - b);
-  cup.dice = faces.map((f, i) => { const [x, y] = SLOTS[cup.n][i]; return { f, y: y + rand(13) - 6, x: x + rand(13) - 6, v: rand(4), r: rand(13) - 6 }; });
+  const scatter = tight => faces.map((f, i) => { const [x, y] = SLOTS[cup.n][i], j = tight ? 1 : 13; return { f, y: y + rand(j) - (j >> 1), x: x + rand(j) - (j >> 1), v: tight ? 3 : rand(4), r: rand(17) - 8 }; });
+  let tries = 0; do cup.dice = scatter(tries >= 60); while (touching(cup.dice) && tries++ < 60); // scattered, but no two dice ever touch
   cup.phase = 'hidden'; line = ''; if (Table.on) { cup.rid = Table.t.rid; Table.rolled(cup.rid); } save();
 }
 async function arm() {
@@ -89,7 +92,7 @@ function drawCup() {
   stage.classList.toggle('open', p === 'open' && !(Table.on && Table.t.phase === 'open' && viewed !== Table.t.rid)); stage.classList.toggle('peek', peeking);
   stage.classList.toggle('shaking', shaking); stage.classList.toggle('idle', p === 'ready' && !shaking && !out);
   $('#cup').classList.toggle('reveal', Table.on && ['open', 'pick'].includes(Table.t.phase));
-  const dice = p === 'ready' ? '' : cup.dice.map((d, i) => `<g transform="translate(${d.x} ${d.y}) rotate(${d.r})"><image class="die" style="animation-delay:${.1 + i * .07}s" href="${Looks.die(Table.me.bones, d.f, d.v)}" x="-92" y="-92" width="184" height="184"/></g>`).join('');
+  const dice = p === 'ready' ? '' : cup.dice.map((d, i) => `<g transform="translate(${d.x} ${d.y}) rotate(${d.r})"><image class="die" style="animation-delay:${.1 + i * .07}s" href="${Looks.die(Table.me.bones, d.f, d.v)}" x="${-DIE / 2}" y="${-DIE / 2}" width="${DIE}" height="${DIE}"/></g>`).join('');
   if (dice !== drawnDice) $('#dice').innerHTML = drawnDice = dice; // redrawing would make the dice drop again
   $('#dice').setAttribute('aria-label', p === 'open' || peeking ? cup.dice.map(d => d.f).join(', ') : '');
   $('#cupimg').setAttribute('aria-label', 'Dice cup');
@@ -487,10 +490,10 @@ function openButtons(g, i, h, v) {
   return (v ? '' : '<p class="ask">Whoever lost taps to start the next round</p>') + `<div class="row">${faces}${main}</div>`;
 }
 function bidPicker(g, peekB) {
-  const l = lastBid(), o = bidRules(g); if (!choice) choice = Rules.suggest(l, o);
+  const l = lastBid(), o = bidRules(g), low = l ? l.q + 1 : 1; if (!choice) choice = Rules.suggest(l, o, cup.dice.map(d => d.f));
   if (!choice) return peekB + '<p class="ask">Nothing higher is possible. Call it!</p>';
   const r = Rules.canBid(l, choice, o);
-  return `<div class="picker"><div class="step"><button data-a="q" data-d="-1" aria-label="Fewer dice" ${choice.q <= 1 ? 'disabled' : ''}>−</button><b>${choice.q}</b><button data-a="q" data-d="1" aria-label="More dice" ${choice.q >= g.total ? 'disabled' : ''}>+</button></div><div class="dfaces">${[2, 3, 4, 5, 6].map(f => `<button data-a="f" data-f="${f}" aria-pressed="${choice.f === f}" aria-label="${Rules.NAMES[f]}"><img src="${myDie(f)}" alt=""></button>`).join('')}</div></div>${r.ok ? '' : `<p class="ask">${r.why}</p>`}
+  return `<div class="picker"><div class="step"><button data-a="q" data-d="-1" aria-label="Fewer dice" ${choice.q <= low ? 'disabled' : ''}>−</button><b>${choice.q}</b><button data-a="q" data-d="1" aria-label="More dice" ${choice.q >= g.total ? 'disabled' : ''}>+</button></div><div class="dfaces">${[2, 3, 4, 5, 6].map(f => `<button data-a="f" data-f="${f}" aria-pressed="${choice.f === f}" aria-label="${Rules.NAMES[f]}"><img src="${myDie(f)}" alt=""></button>`).join('')}</div></div>${r.ok ? '' : `<p class="ask">${r.why}</p>`}
     <div class="row">${peekB}<button class="btn main" data-a="bid" data-rid="${Table.t.rid}" data-n="${Table.t.bids.length}" ${r.ok ? '' : 'disabled'}>Bid ${Rules.say(choice.q, choice.f)}</button></div>`;
 }
 let drawnScore = '';
@@ -651,7 +654,7 @@ function drawRules() {
   <p class="dim center" style="font-size:13px;padding:4px 10px;-webkit-user-select:text;user-select:text">Music by Kevin MacLeod (incompetech.com), shortened to loop: Bossa Antigua, Backbay Lounge, Cool Vibes, Fiddles McGinty, Tiki Bar Mixer. Licensed under Creative Commons: By Attribution 4.0, creativecommons.org/licenses/by/4.0</p>
   <p class="dim center" id="about" style="font-size:13px;padding:4px 10px"></p>`;
   const about = v => { const el = $('#about'); if (el) el.textContent = `${v ? `Poesdo version ${v}. ` : ''}${Sound.repairs()}`; }; about(version);
-  if (!version && window.caches) caches.keys().then(ks => { version = Math.max(0, ...ks.map(k => +(k.match(/^perudo-(\d+)/) || [])[1] || 0)) || ''; about(version); }).catch(() => {});
+  if (!version && window.caches) caches.keys().then(ks => { const top = ks.map(k => k.match(/^perudo-(\d+)(?:-v([\d.]+))?/)).filter(Boolean).sort((a, b) => b[1] - a[1])[0]; version = top ? top[2] || top[1] : ''; about(version); }).catch(() => {});
 }
 $('#rules').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; Sound.init(); const d = b.dataset, was = Rules.checkBid(A, B, { strict: isStrict(), palifico: bidPal }).ok;
