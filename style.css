@@ -31,10 +31,15 @@ nav{display:flex;padding:4px 12px calc(var(--sb) + 4px);background:linear-gradie
 nav button{flex:1;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;color:var(--dim)}
 nav svg{width:24px;height:24px}
 nav [aria-current]{color:var(--bone);font-weight:600}
+/* Home has no tab bar. Its foot is one quiet row: How to play, Style, Past games, Share. */
+#more{display:flex;padding:0 8px calc(var(--sb) + 4px);background:linear-gradient(#0000,#0b0301cc 45%);position:relative;z-index:3}
+#more button{position:relative;flex:1 1 auto;min-width:44px;min-height:48px;padding:0 4px;font-size:14px;font-weight:600;color:var(--dim);white-space:nowrap;text-shadow:0 1px 5px #000}#more button:active{color:var(--bone)}
+#more button+button::before{content:"";position:absolute;left:0;top:50%;height:14px;margin-top:-7px;border-left:1px solid #f3e8d233}
 
 #pill{min-height:36px;padding:0 13px;border-radius:18px;background:var(--lac);box-shadow:inset 0 0 0 1px #f3e8d24d;font-size:14px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 #pill i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e0a04a;margin-right:7px}#pill i.ok{background:#7fb069}
 #pill.at{padding:0;display:inline-flex}#pill span{display:inline-flex;align-items:center;height:36px;white-space:pre}#pill .pc{padding-left:13px}#pill .pl{padding-right:13px}
+#pill,#pill span{position:relative}#pill:not(.at)::after,#pill span::after{content:"";position:absolute;inset:-4px 0} /* it looks 36 high and takes a finger at 44 */
 .toprow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.toprow .back{margin-bottom:0}
 .exit{flex:none;min-height:36px;padding:0 13px;border-radius:18px;background:var(--lac);box-shadow:inset 0 0 0 1px #f3e8d24d;font-size:14px;font-weight:600;white-space:nowrap}
 .wait{flex:1;min-height:54px;display:grid;place-items:center;text-align:center;font-size:14px;line-height:1.3;color:var(--dim);text-shadow:0 1px 5px #000}#buttons>.wait{margin-top:6px}
@@ -112,7 +117,7 @@ nav [aria-current]{color:var(--bone);font-weight:600}
 .swipe .ph{width:84px;height:84px;border-radius:10px;margin:0 auto 5px;background:#0005 center/cover;display:grid;place-items:center}.swipe .ph svg{width:34px;height:34px}
 .tally{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}.tally span{display:flex;align-items:baseline;gap:7px;padding:5px 11px;border-radius:11px;background:#f3e8d21c;font-size:14px}.tally b{font:700 18px/1 var(--serif);font-variant-numeric:lining-nums}
 .switch:disabled i{opacity:.5}.rival:disabled{opacity:.3}
-html[data-photo] body::before{background:linear-gradient(#000000b3,#00000073 22%,#00000073 45%,#000000b8 68%,#000000d9),var(--wood) center/cover}html[data-photo] #rules>p{background:var(--lac);border-radius:12px;margin-top:8px}
+html[data-photo] body::before{background:linear-gradient(#000000b3,#00000073 22%,#00000073 45%,#000000b8 68%,#000000d9),var(--wood) center/cover}html[data-photo] #how>p{background:var(--lac);border-radius:12px;margin-top:8px}
 .paltag{justify-self:center;margin-bottom:4px;padding:3px 11px;border-radius:10px;background:linear-gradient(#b3331f,#7a1c0b);color:#fff;font:600 13px/1.35 -apple-system,system-ui,Roboto,sans-serif;text-shadow:none;box-shadow:0 3px 10px #0007}
 .king{width:19px;height:19px;color:#e8b74e;vertical-align:-2px;margin-left:7px;flex:none}
 .past{padding:12px 14px}.past p{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:baseline;margin-top:0!important;padding:4px 0;font-size:13.5px;line-height:1.35}.past p+p{border-top:1px solid var(--line)}.past time{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}.past span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.past b{white-space:nowrap;max-width:32vw;overflow:hidden;text-overflow:ellipsis}.past .king{width:14px;height:14px;margin:0 4px 0 0}.past.gap{margin:12px 0 0}.past .link{min-height:40px}
@@ -176,6 +181,7 @@ html[data-photo] body::before{background:linear-gradient(#000000b3,#00000073 22%
 #say{font:600 21px/1.25 var(--serif);text-align:center;min-height:54px;display:grid;place-content:center;text-shadow:0 1px 6px #000c;text-wrap:balance;margin-bottom:8px}
 #say small{font:400 14px/1.35 -apple-system,system-ui,Roboto,sans-serif;color:var(--dim)}
 #buttons{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-height:116px;align-content:end}
+/* The four ways to play, on home: a list with a line each on a tall phone, two by two on a shorter one. */
 #ways{display:grid;margin-top:10px;border-radius:14px;background:var(--lac);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
 #ways button{display:flex;align-items:center;gap:11px;min-height:46px;padding:5px 14px 5px 12px;text-align:left;font-size:15px;font-weight:600;line-height:1.2}#ways button+button{border-top:1px solid var(--line)}
 #ways svg{width:22px;height:22px;flex:none;color:var(--dim)}#ways small{display:block;font-size:12.5px;font-weight:400;color:var(--dim);margin-top:1px}
@@ -193,7 +199,12 @@ html[data-photo] body::before{background:linear-gradient(#000000b3,#00000073 22%
 .step b{font:700 24px/1 var(--serif);min-width:22px;text-align:center;font-variant-numeric:lining-nums tabular-nums}
 .lbl{flex:1;white-space:nowrap;font-size:16px;padding-left:4px;text-shadow:0 1px 5px #000}
 
-#score,#rules{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 16px 28px}
+#score{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 16px 28px}
+/* How to play: a screen of its own, over home or over a game, with Back kept in reach at the top. */
+#rules{position:fixed;inset:0;z-index:11;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:radial-gradient(90% 60% at 50% 46%,var(--glow),rgba(0,0,0,0) 60%,var(--edge)),var(--wood) center/cover;animation:callin .22s cubic-bezier(.2,.9,.3,1)}
+html[data-photo] #rules{background:linear-gradient(#000000a6,#000000a6),var(--wood) center/cover}
+.htop{position:sticky;top:0;z-index:1;display:flex;max-width:520px;margin:auto;padding:calc(var(--st) + 6px) 14px 10px;background:linear-gradient(#0b0301e6 55%,#0b030100)}.htop .back{margin:0 0 0 -4px}
+#how{max-width:520px;margin:auto;padding:0 16px calc(var(--sb) + 28px)}
 .card{background:var(--lac);border-radius:18px;box-shadow:inset 0 0 0 1px var(--line),0 10px 30px #0005;padding:18px;margin-bottom:12px}
 .card p+p{margin-top:8px}.dim{color:var(--dim);font-size:15px}
 .name{display:flex;align-items:center;border-bottom:1px solid var(--line)}
@@ -224,14 +235,18 @@ html[data-photo] body::before{background:linear-gradient(#000000b3,#00000073 22%
 .switch i{width:52px;height:32px;border-radius:16px;background:#0008;box-shadow:inset 0 0 0 1px var(--line);flex:none;position:relative;transition:.2s}
 .switch i::after{content:"";position:absolute;width:26px;height:26px;border-radius:8px;left:3px;top:3px;background:linear-gradient(140deg,#fffaf0,#d8c5a0);transition:.2s}
 .switch[aria-checked=true] i{background:var(--red)}.switch[aria-checked=true] i::after{left:23px}
-.bid{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
-.bid .step button{width:42px;height:46px}
-.faces{display:flex;flex:1;gap:3px;min-width:200px}
+.bid{display:flex;align-items:center;gap:8px 10px;margin-top:12px;flex-wrap:wrap}.bid>.dim{flex:1}
+.bid .step button{width:44px;height:46px}
+.faces{display:flex;flex:1;gap:3px;min-width:200px}.bid .faces{flex:1 0 100%} /* a row of their own: six faces are each a full target, even 320 wide */
 .faces button{flex:1;height:46px;border-radius:10px;font:700 20px var(--serif);font-variant-numeric:lining-nums;box-shadow:inset 0 0 0 1px var(--line)}
 .faces [aria-pressed=true]{background:linear-gradient(#fbf3e2,#e2d0ae);color:var(--ink)}
 .faces button:first-child[aria-pressed=true]{color:var(--red)}
 .verdict{margin-top:14px;padding:12px 14px;border-radius:12px;background:#0006}
-.verdict b{font:700 20px var(--serif);display:block}.verdict.no{background:#8f2612cc}
+.verdict b{font:700 20px var(--serif);display:block}.verdict.no{background:#8f2612cc}.cswitch{margin-top:12px}
+/* The "?" in a game: the bid checker, then this table's rules in a few lines. */
+#helpsheet .bid{margin-top:8px}#helpsheet .verdict{margin-top:10px;padding:10px 14px}#helpsheet .cswitch{margin-top:6px}
+.hrules{margin:10px 0 14px;padding-top:12px;border-top:1px solid var(--line);font-size:15px}.hrules ul{margin-top:4px;padding-left:19px;font-size:14.5px;line-height:1.4;color:var(--dim)}.hrules li{margin:5px 0}.hrules li::marker{color:var(--dim)}.hrules li b{font-weight:600;color:var(--bone)}
+#pastsheet .past{margin:8px 0 0;padding:0;background:none;box-shadow:none}#keepsheet .name:last-child{border-bottom:0}
 #rules ul{padding-left:19px}#rules li{margin:7px 0}#rules li::marker{color:var(--dim)}
 
 #sheet,#install{position:fixed;inset:0;z-index:10;overflow-y:auto}
@@ -256,8 +271,8 @@ html[data-photo] body::before{background:linear-gradient(#000000b3,#00000073 22%
 h1{white-space:nowrap}
 @media(max-width:400px){h1{font-size:25px}header{gap:0;padding-left:16px;padding-right:6px}}
 @media(max-width:360px){h1{font-size:21px}#pill{padding:0 9px;font-size:12.5px}#pill .pc{padding-left:9px}#pill .pl{padding-right:9px}#pill i{margin-right:5px}.picker .step button{width:30px!important}.row>.btn{padding:8px 6px;font-size:15px}header{padding-left:12px;padding-right:2px}#buttons .step button{width:36px}#buttons .row .btn{padding:8px 10px;font-size:16px}#controls{padding-left:14px;padding-right:14px}}
-@media(max-height:700px){#ways{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px}#ways button{justify-content:center;min-height:44px;padding:4px;gap:6px;font-size:13px;text-align:center}#ways button+button{border-top:0;border-left:1px solid var(--line)}#ways small{display:none}#ways svg{width:18px;height:18px}}
-@media(max-height:700px) and (max-width:380px),(orientation:landscape) and (max-height:500px){#ways svg{display:none}}
+@media(max-height:780px){#ways{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px}#ways button{min-height:44px;padding:4px 6px 4px 12px;gap:8px;font-size:14px}#ways button+button{border-top:0}#ways button:nth-child(even){border-left:1px solid var(--line)}#ways button:nth-child(n+3){border-top:1px solid var(--line)}#ways small{display:none}#ways svg{width:20px;height:20px}#more button{min-height:44px}}
+@media(max-height:600px){#newhere:not([hidden])~#more button{display:none}} /* a short phone, first time: the offer says it, and the cup keeps its room */
 @media(max-height:640px){.wait{min-height:48px}#buttons .lookrow{display:none}#buttons .lookrow.rulesrow{display:flex;min-height:44px}.switch.box{padding:4px 12px;font-size:15px}.switch.box small{font-size:12.5px;margin:0}#say{min-height:44px;font-size:19px;margin-bottom:4px}#buttons{min-height:104px;gap:6px}.btn{min-height:48px}.step button{height:48px}}
 @media(orientation:landscape) and (max-height:500px){#app{max-width:860px}#cup{flex-direction:row}#controls{width:44%;align-self:center}#stage{height:100%}nav button{flex-direction:row;min-height:40px;gap:8px}}
 @media(prefers-reduced-motion:reduce){*,*::before{animation-duration:.01s!important;animation-iteration-count:1!important}#toasts p{animation:none;transition:none}.shaking #jig,.shaking #shade,.landed #jig,.landed #shade{animation:none}#dice,.peek #dice,.open #dice{transition:opacity .15s}#shade,.peek #shade,.open #shade{transition:opacity .15s}}
@@ -265,7 +280,7 @@ h1{white-space:nowrap}
 #newhere{margin:2px 16px 2px;padding:9px 12px 12px;border-radius:14px;background:var(--lac);box-shadow:inset 0 0 0 1px var(--line);position:relative;z-index:1;text-align:center}
 #newhere p{font-size:15px;line-height:1.3;color:var(--dim);margin-bottom:8px}#newhere p b{font:700 20px/1.2 var(--serif);color:var(--bone);margin-right:7px}
 #newhere .btn{min-height:44px;padding:4px 8px;font-size:15px;white-space:nowrap}#newhere .btn.main{flex:.7}
-#howto,#hint{left:12px}.learnrow{margin:12px 0 14px}
+#hint{left:12px}.learnrow{margin:12px 0 14px}
 #coach{position:absolute;left:12px;right:12px;z-index:4;max-width:440px;margin:0 auto;padding:11px 14px 9px;border-radius:16px;background:linear-gradient(#fbf3e2,#e2d0ae);color:var(--ink);box-shadow:0 8px 22px #0009;font-size:15px;line-height:1.36;text-align:left;cursor:pointer;animation:toast .25s cubic-bezier(.2,1.5,.4,1)}
 #coach::after{content:"";position:absolute;left:50%;bottom:-6px;width:14px;height:14px;margin-left:-7px;border-radius:2px;background:#e2d0ae;transform:rotate(45deg)}#coach.high::after{display:none}
 #coach p{text-wrap:pretty}#coach div{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:7px}
@@ -304,5 +319,5 @@ h1{white-space:nowrap}
 .lways button{display:flex;align-items:center;gap:11px;min-height:52px;padding:6px 14px 6px 12px;text-align:left;font-size:15px;font-weight:600;line-height:1.2}.lways button+button{border-top:1px solid var(--line)}.lways svg{width:22px;height:22px;flex:none;color:var(--dim)}.lways small{display:block;font-size:12.5px;font-weight:400;color:var(--dim);margin-top:1px}.lways button:active{background:#f3e8d230}
 .lquiet{margin-top:6px}.lquiet .link{flex:1}
 @media(max-width:350px){.lcard{padding:0 16px}.ltext h2{font-size:24px}.ltext p{font-size:15.5px}.ltext{min-height:150px}.lrow>span{font-size:15.5px}.lsum{font-size:14px}#newhere .btn{font-size:14px}#coach{font-size:14.5px;padding:9px 12px 8px}#newhere p b{font-size:18px}}
-@media(max-height:700px){#newhere{padding:6px 10px 8px;margin-bottom:0}#newhere p{font-size:14px;margin-bottom:6px}#newhere .btn{min-height:40px;font-size:14px}.ltext{padding-top:4px}.c-wild .lsum{margin-top:26px;font-size:19px}.lverdict{font-size:19px}.lart{gap:6px}.lfoot .link{min-height:40px}.lways button{min-height:46px}}
+@media(max-height:700px){#newhere{padding:6px 10px 8px;margin-bottom:0}#newhere p{font-size:14px;margin-bottom:6px}#newhere .btn{font-size:14px}.ltext{padding-top:4px}.c-wild .lsum{margin-top:26px;font-size:19px}.lverdict{font-size:19px}.lart{gap:6px}.lfoot .link{min-height:40px}.lways button{min-height:46px}}
 @media(prefers-reduced-motion:reduce){.scene *,.ldots i{transition:none!important}.flip .as{animation:none!important;opacity:0}.show .lladder>*,.show .lshout,.show .lrow>svg,.show .lrow .miss,.show .lking{animation:none!important}.coached{animation:none}.ltrack{scroll-behavior:auto}}

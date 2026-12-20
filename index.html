@@ -42,16 +42,15 @@
   <symbol id="i-score" viewBox="0 0 24 24"><path d="M4 6h9M4 12h13M4 18h6M20 4.5v15"/></symbol>
   <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M9.5 9.6a2.6 2.6 0 115 1c0 1.6-2.4 1.9-2.4 3.6"/><circle cx="12.1" cy="16.9" r="1.1" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-hint" viewBox="0 0 24 24"><path d="M9.3 17.2h5.4M10.3 20.2h3.4M8.4 14.3a6 6 0 117.2 0c-.6.5-.9 1.2-.9 2.1H9.3c0-.9-.3-1.6-.9-2.1z"/></symbol>
-  <symbol id="i-rules" viewBox="0 0 24 24"><path d="M6 3.5h12v17H6zM9 8h6M9 12h6M9 16h3.5"/></symbol>
 </svg>
 
 <div id="app">
   <header>
     <h1>Poesdo</h1>
-    <button id="pill"></button>
+    <button id="pill" hidden></button>
     <button class="icon" id="sound" aria-label="Sound"><svg><use href="#i-on"/></svg></button>
     <button class="icon" id="music" aria-label="Music"><svg><use href="#i-note"/></svg></button>
-    <button class="icon" id="share" aria-label="Share with friends"><svg><use href="#i-share"/></svg></button>
+    <button class="icon" id="help" aria-label="Help: is that bid legal, and this table’s rules" hidden><svg><use href="#i-help"/></svg></button>
   </header>
   <div id="newhere" hidden><p><b>New here?</b>Learn in two minutes.</p><div class="row"><button class="btn main" data-a="learn">Start</button><button class="btn" data-a="know">I know how to play</button></div></div>
   <main>
@@ -66,7 +65,6 @@
       </div>
       <button id="chat" class="float" hidden aria-label="Chat"><svg aria-hidden="true"><use href="#i-chat"/></svg>Chat<i hidden></i></button>
       <button id="style" class="float" hidden><svg aria-hidden="true"><use href="#i-style"/></svg>Style</button>
-      <button id="howto" class="float" hidden><svg aria-hidden="true"><use href="#i-help"/></svg>How to play</button>
       <button id="hint" class="float" hidden><svg aria-hidden="true"><use href="#i-hint"/></svg>Hint</button>
       <button id="ruleschip" hidden></button>
       <div id="coach" role="status" aria-live="polite" hidden></div>
@@ -74,21 +72,27 @@
         <p id="say" aria-live="polite"></p>
         <div id="buttons"></div>
         <div id="ways" role="group" aria-label="Ways to play" hidden>
-          <button id="mine" aria-current="true" aria-label="Just my dice. In person. This phone is only your cup."><svg aria-hidden="true"><use href="#i-cup"/></svg><span>Just my dice<small>In person. This phone is only your cup.</small></span></button>
           <button id="online" aria-label="Play online. Friends, bots or both. Share a 3-digit code."><svg aria-hidden="true"><use href="#i-people"/></svg><span>Play online<small>Friends, bots or both. Share a 3-digit code.</small></span></button>
           <button id="versus" aria-label="Play the bots. On your own. Nothing leaves this phone."><svg aria-hidden="true"><use href="#i-bot"/></svg><span>Play the bots<small>On your own. Nothing leaves this phone.</small></span></button>
+          <button id="mine" aria-current="true" aria-label="Just my dice. In person. This phone is only your cup."><svg aria-hidden="true"><use href="#i-cup"/></svg><span>Just my dice<small>In person. This phone is only your cup.</small></span></button>
+          <button id="keep" aria-label="Keep score. One phone, a game in person."><svg aria-hidden="true"><use href="#i-score"/></svg><span>Keep score<small>One phone, a game in person.</small></span></button>
         </div>
       </div>
     </section>
     <section id="score" hidden></section>
-    <section id="rules" hidden></section>
   </main>
-  <nav>
+  <nav hidden>
     <button data-tab="cup"><svg><use href="#i-cup"/></svg>Play</button>
     <button data-tab="score"><svg><use href="#i-score"/></svg>Table</button>
-    <button data-tab="rules"><svg><use href="#i-rules"/></svg>Learn</button>
   </nav>
+  <div id="more" role="group" aria-label="More" hidden>
+    <button id="howto">How to play</button>
+    <button id="mystyle">Style</button>
+    <button id="past">Past games</button>
+    <button id="share">Share</button>
+  </div>
 </div>
+<div id="rules" role="dialog" aria-modal="true" aria-label="How to play" hidden><div class="htop"><button class="back" data-a="back"><svg aria-hidden="true"><use href="#i-back"/></svg>Back</button></div><div id="how"></div></div>
 <div id="call" role="alertdialog" aria-modal="true" aria-label="Perudo called" hidden></div>
 <div id="learn" role="dialog" aria-modal="true" aria-label="How to play" hidden></div>
 <div id="sheet" hidden></div>

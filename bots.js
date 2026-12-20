@@ -87,7 +87,7 @@ function botsTurn() {
   const h = holdUp(), v = verdict(g); if (!v || !h.full) return;
   if (!plan.said) { plan.said = true; const lb = lastBid(), other = v.loser === lb.i ? t.by : P[lb.i].id; v.exact ? chatter(t.by, 'gloat', .6) : Math.random() < .5 || v.cz ? chatter(P[v.loser].id, 'lose', .6) : chatter(other, 'gloat', .4); }
   if (!botOf(P[v.next].id)) return; // a person starts the next one, from their own phone
-  if (!h.left && !coachWait() && (quick !== 1 || Date.now() - up.full >= 6000) && ((tab === 'cup' && $('#sheet').hidden) || (linked && h.any))) payUp(v); // 6 s to take in the dice when a bot starts the next round
+  if (!h.left && !coachWait() && (quick !== 1 || Date.now() - up.full >= 6000) && ((tab === 'cup' && $('#sheet').hidden && !reading()) || (linked && h.any))) payUp(v); // 6 s to take in the dice when a bot starts the next round
 }
 setInterval(botsTurn, 120);
 try { const n = sessionStorage.getItem('versus'); sessionStorage.removeItem('versus'); if (n != null && !Table.on && rivals.length) sitBots(n); } catch (e) {} // carry on sitting down after the quick reload

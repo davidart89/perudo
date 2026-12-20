@@ -49,7 +49,7 @@ const Learn = (() => {
     try { el.querySelector('[data-a=next]').focus({ preventScroll: true }); } catch (e) {}
   }
   function mark() { // which card is up: the dots, the buttons and the card's own small show
-    const last = at === count - 1, next = el.querySelector('[data-a=next]'), done = el.querySelector('[data-a=done]'), here = Table.on;
+    const last = at === count - 1, next = el.querySelector('[data-a=next]'), done = el.querySelector('[data-a=done]'), here = inGame();
     el.querySelectorAll('.ldots i').forEach((d, i) => d.classList.toggle('on', i === at));
     el.querySelectorAll('.lcard').forEach((c, i) => { c.classList.toggle('show', i === at); if (i !== at) c.classList.remove('peeked'); c.setAttribute('aria-hidden', i !== at); });
     el.querySelector('[data-a=prev]').style.visibility = at ? '' : 'hidden';
@@ -79,9 +79,9 @@ const Learn = (() => {
   /* ---------- the practice game ---------- */
   // You against Rookie, house rules. Two players keeps every bid aimed at you and every count small.
   function practice() {
-    if (Table.on) return; answer('yes'); Sound.init(); arm(); plan = { key: '' }; quip = ''; const o = rookie(); C = null; cur = null;
+    if (inGame()) return; answer('yes'); Sound.init(); arm(); plan = { key: '' }; quip = ''; const o = rookie(); C = null; cur = null;
     Table.versus(null, [{ id: 'bot-' + ROOKIE, name: o.name, cup: o.cup, bones: o.bones, mark: o.mark }], Object.assign({ look: store.get('look', 'rosewood') }, HOUSE));
-    Table.set({ practice: 1 }); if (tab !== 'cup') go('cup'); tick();
+    Table.set({ practice: 1 }); closeHow(); if (tab !== 'cup') go('cup'); tick();
   }
 
   /* ---------- the coach ---------- */
@@ -196,7 +196,7 @@ const Learn = (() => {
   const sig = () => { const t = Table.t; return [t.rid, t.phase, t.bids.length, cup.phase, viewed === t.rid].join(); };
   const box = $('#coach');
   function paint() {
-    const on = !!cur && practising() && tab === 'cup' && $('#sheet').hidden && $('#call').hidden && el.hidden && !shaking, ring = on ? cur.ring : '';
+    const on = !!cur && practising() && tab === 'cup' && $('#sheet').hidden && $('#call').hidden && el.hidden && !reading() && !shaking, ring = on ? cur.ring : '';
     document.querySelectorAll('.coached').forEach(x => { if (!ring || !x.matches(ring)) x.classList.remove('coached'); }); if (ring) document.querySelectorAll('#cup ' + ring).forEach(x => x.classList.add('coached'));
     if (!on) { box.hidden = true; $('#toasts').style.top = $('#toasts').style.visibility = ''; return; }
     const more = cur.part < cur.say.length - 1, html = `<p>${cur.say[cur.part]}</p><div><span>Coach${cur.say.length > 1 ? ` · ${cur.part + 1} of ${cur.say.length}` : ''}</span><button>${more ? 'Next' : 'Got it'}</button></div>`;
@@ -229,10 +229,10 @@ const Learn = (() => {
     if (a === 'endagain') { if (practising()) { go('cup'); Table.deal(); } return; }
     if (practising()) quitBots(); if (a === 'endbots') chooseBots(false); if (a === 'endonline') openOnline(); if (a === 'endmine') $('#mine').onclick();
   });
-  function tick() { // keeps the offer, the two small buttons and the coach in step with the game
-    const home = !Table.on, pr = practising(), offer = home && asked() && tab === 'cup';
-    if (Table.on && !pr) answer('no'); // sat down at a table without answering: they know how to play
-    $('#newhere').hidden = !offer; $('#howto').hidden = !home || offer || cup.phase !== 'ready' || shaking || cup.n === 0; $('#hint').hidden = !pr || tableGame().winner != null;
+  function tick() { // keeps the offer, the Hint button and the coach in step with the game
+    const home = !inGame(), pr = practising(), offer = home && asked();
+    if (!home && !pr) answer('no'); // sat down at a table without answering: they know how to play
+    $('#newhere').hidden = !offer; $('#hint').hidden = !pr || tableGame().winner != null;
     if (!el.hidden && Table.on && Table.t.phase === 'open' && viewed !== Table.t.rid) close(); // a Perudo call comes first
     if (!pr) { cur = null; return paint(); }
     const t = Table.t; if (!C || C.game !== t.game) { const was = store.get('coach', null); C = was && was.game === t.game ? was : fresh(t.game); cur = null; keep(); }
@@ -249,9 +249,9 @@ const Learn = (() => {
 
   /* ---------- the ways in ---------- */
   $('#newhere').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'learn') return open(); Sound.init(); Sound.tap(); answer('no'); tick(); };
-  $('#howto').onclick = () => open();
-  learnButtons = () => `<div class="stack learnrow"><button class="btn main" data-a="cards">Learn in two minutes</button><button class="btn" data-a="practice" ${Table.on ? 'disabled' : ''}>${practising() ? 'You’re in a practice game' : Table.on ? 'Practice game: leave this table first' : 'Practice game against ' + rookie().name}</button></div>`;
-  $('#rules').addEventListener('click', e => { const b = e.target.closest('button'), a = b && b.dataset.a; if (a === 'cards') open(); if (a === 'practice' && !Table.on) practice(); });
-  tick(); if (tab === 'rules') drawRules();
+  // The How to play screen opens with these two at its top.
+  learnButtons = () => `<div class="stack learnrow"><button class="btn main" data-a="cards">Learn in two minutes</button><button class="btn" data-a="practice" ${inGame() ? 'disabled' : ''}>${practising() ? 'You’re in a practice game' : Table.on ? 'Practice game: leave this table first' : inGame() ? 'Practice game: end this game first' : 'Practice game against ' + rookie().name}</button></div>`;
+  $('#rules').addEventListener('click', e => { const b = e.target.closest('button'), a = b && b.dataset.a; if (a === 'cards') open(); if (a === 'practice') practice(); });
+  tick();
   return { open, close, practice, hint, log, COACH, get card() { return at; }, get cur() { return cur; }, get state() { return C; } };
 })();
