@@ -74,7 +74,7 @@ const Sound = (() => {
   }
   // Table music: one recorded loop per table, fetched the first time it's wanted. Each file has a spare second
   // of the loop at both ends, so it repeats without a gap however the phone decodes it.
-  const LOOP = { rosewood: 82.29787, felt: 96.00982, marble: 80.9561, pub: 88.27585, beach: 88.61506 };
+  const LOOP = { rosewood: 82.29787, felt: 96.00982, marble: 80.9561, pub: 88.27585, beach: 88.61506, saloon: 79.29063, cantina: 92, teahouse: 81.95122, neon: 76.8 };
   let bed, want = '', tune = null, kept = {}, fetching = '';
   function hush() { if (!tune) return; const { src, vol, c } = tune; tune = null; try { vol.gain.cancelScheduledValues(c.currentTime); vol.gain.setTargetAtTime(0, c.currentTime, .25); src.stop(c.currentTime + 1.5); } catch (e) {} }
   async function band() {

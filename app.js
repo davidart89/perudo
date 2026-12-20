@@ -953,7 +953,7 @@ function drawRules() {
     <li><b>The same number of dice is fine if the face is higher:</b> three fours → three fives.</li>
     <li><b>Only the next player can call</b> Perudo.</li>
     <li><b>One-die players can change the face</b> in a palifico round.</li></ul></div>
-  <p class="dim center" style="font-size:13px;padding:4px 10px;-webkit-user-select:text;user-select:text">Music by Kevin MacLeod (incompetech.com), shortened to loop: Bossa Antigua, Backbay Lounge, Cool Vibes, Fiddles McGinty, Tiki Bar Mixer. Licensed under Creative Commons: By Attribution 4.0, creativecommons.org/licenses/by/4.0</p>
+  <p class="dim center" style="font-size:13px;padding:4px 10px;-webkit-user-select:text;user-select:text">Music by Kevin MacLeod (incompetech.com), shortened to loop: Bossa Antigua, Backbay Lounge, Cool Vibes, Fiddles McGinty, Tiki Bar Mixer, Mister Exposition, Del Rio Bravo, Ishikari Lore, Chill Wave. Licensed under Creative Commons: By Attribution 4.0, creativecommons.org/licenses/by/4.0</p>
   <p class="dim center" id="about" style="font-size:13px;padding:4px 10px"></p>`;
   const about = v => { const el = $('#about'); if (el) el.textContent = `${v ? `Poesdo version ${v}. ` : ''}${Sound.repairs()}`; }; about(version);
   if (!version && window.caches) caches.keys().then(ks => { const top = ks.map(k => k.match(/^perudo-(\d+)(?:-v([\d.]+))?/)).filter(Boolean).sort((a, b) => b[1] - a[1])[0]; version = top ? top[2] || top[1] : ''; about(version); }).catch(() => {});

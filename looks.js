@@ -6,16 +6,24 @@ const Looks = (() => {
     black: { name: 'Black', art: 'art/cup-black.webp', ink: ['#cf2a1a', '#000'] },
     oxblood: { name: 'Oxblood', art: 'art/cup-oxblood.webp', ink: ['#dfb872', '#2a0505'] },
     copper: { name: 'Copper', art: 'art/cup-copper.webp', ink: ['#1c0600', '#ffdcb8'] },
-    wood: { name: 'Carved', art: 'art/cup-wood.webp', ink: ['#1d0d06', '#b98563'] }
+    wood: { name: 'Carved', art: 'art/cup-wood.webp', ink: ['#1d0d06', '#b98563'] },
+    rawhide: { name: 'Rawhide', art: 'art/cup-rawhide.webp', ink: ['#2a1204', '#e2b27c'] },
+    clay: { name: 'Clay', art: 'art/cup-clay.webp', ink: ['#3a1206', '#f0b48c'] },
+    jade: { name: 'Jade', art: 'art/cup-jade.webp', ink: ['#f2dc9c', '#06200f'] },
+    steel: { name: 'Gunmetal', art: 'art/cup-steel.webp', ink: ['#8fe6ff', '#000'] }
   };
-  const tables = { rosewood: 'Rosewood', felt: 'Green felt', marble: 'Marble', pub: 'Pub', beach: 'Beach bar' };
-  const dice = { bone: 'Bone', red: 'Casino', black: 'Black & gold', brass: 'Amber', sea: 'Sea' };
+  const tables = { rosewood: 'Rosewood', felt: 'Green felt', marble: 'Marble', pub: 'Pub', beach: 'Beach bar', saloon: 'Saloon', cantina: 'Cantina', teahouse: 'Tea house', neon: 'Neon' };
+  const dice = { bone: 'Bone', red: 'Casino', black: 'Black & gold', brass: 'Amber', sea: 'Sea', ivory: 'Ivory', turq: 'Turquoise', lacquer: 'Lacquer', neon: 'Neon' };
   const sets = { // one tap for all three
     classic: { name: 'Classic', cup: 'tan', dice: 'bone', table: 'rosewood' },
     casino: { name: 'Casino', cup: 'black', dice: 'red', table: 'felt' },
     roller: { name: 'High roller', cup: 'oxblood', dice: 'black', table: 'marble' },
     pirate: { name: 'Pirate', cup: 'copper', dice: 'brass', table: 'pub' },
-    beach: { name: 'Beach', cup: 'wood', dice: 'sea', table: 'beach' }
+    beach: { name: 'Beach', cup: 'wood', dice: 'sea', table: 'beach' },
+    saloon: { name: 'Saloon', cup: 'rawhide', dice: 'ivory', table: 'saloon' },
+    cantina: { name: 'Cantina', cup: 'clay', dice: 'turq', table: 'cantina' },
+    teahouse: { name: 'Tea house', cup: 'jade', dice: 'lacquer', table: 'teahouse' },
+    neon: { name: 'Neon', cup: 'steel', dice: 'neon', table: 'neon' }
   };
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const cup = k => has(cups, k) ? k : 'tan', table = k => has(tables, k) ? k : 'rosewood', bones = k => has(dice, k) ? k : 'bone';
