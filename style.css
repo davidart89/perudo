@@ -13,7 +13,7 @@ html[data-look=teahouse]{--dim:#e0d0b0;--base:#1b1408;--wood:url(art/table-teaho
 html[data-look=neon]{--base:#0c0a12;--wood:url(art/table-neon.webp);--glow:rgba(170,180,255,.05);--edge:rgba(2,1,6,.5);--lac:rgba(11,9,17,.84)}
 html[data-photo]{--base:#0d0a08;--lac:rgba(12,9,8,.84);--dim:#e0d0b6}
 body{font:400 16px/1.45 -apple-system,system-ui,Roboto,sans-serif;color:var(--bone);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
-body::before{content:"";position:fixed;inset:0;background:radial-gradient(90% 60% at 50% 46%,var(--glow),rgba(0,0,0,0) 60%,var(--edge)),var(--wood) center/cover}
+body::before{content:"";position:fixed;inset:-70px 0;background:radial-gradient(90% 60% at 50% 46%,var(--glow),rgba(0,0,0,0) 60%,var(--edge)),var(--wood) center/cover}
 button,input{font:inherit;color:inherit;border:0;background:none;border-radius:0}
 button{cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:2px solid var(--bone);outline-offset:2px}
@@ -40,7 +40,7 @@ nav [aria-current]{color:var(--bone);font-weight:600}
 #pill i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e0a04a;margin-right:7px}#pill i.ok{background:#7fb069}
 #pill.at{padding:0;display:inline-flex}#pill span{display:inline-flex;align-items:center;height:36px;white-space:pre}#pill .pc{padding-left:13px}#pill .pl{padding-right:13px}
 #pill,#pill span{position:relative}#pill:not(.at)::after,#pill span::after{content:"";position:absolute;inset:-4px 0} /* it looks 36 high and takes a finger at 44 */
-.toprow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.toprow .back{margin-bottom:0}
+.toprow{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:8px}.toprow .exit{position:relative}.toprow .exit::after{content:"";position:absolute;inset:-4px 0}
 .exit{flex:none;min-height:36px;padding:0 13px;border-radius:18px;background:var(--lac);box-shadow:inset 0 0 0 1px #f3e8d24d;font-size:14px;font-weight:600;white-space:nowrap}
 .wait{flex:1;min-height:54px;display:grid;place-items:center;text-align:center;font-size:14px;line-height:1.3;color:var(--dim);text-shadow:0 1px 5px #000}#buttons>.wait{margin-top:6px}
 .lookrow{display:flex;align-items:center;gap:7px;width:100%;min-height:50px;padding:4px 14px;margin-top:10px;border-radius:14px;background:#0004;box-shadow:inset 0 0 0 1px var(--line);text-align:left;font-size:15px;color:var(--dim)}.lookrow span{flex:1;white-space:nowrap}.lookrow b{font-size:14px;font-weight:600;color:var(--bone);margin-left:7px}
@@ -117,7 +117,7 @@ nav [aria-current]{color:var(--bone);font-weight:600}
 .swipe .ph{width:84px;height:84px;border-radius:10px;margin:0 auto 5px;background:#0005 center/cover;display:grid;place-items:center}.swipe .ph svg{width:34px;height:34px}
 .tally{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}.tally span{display:flex;align-items:baseline;gap:7px;padding:5px 11px;border-radius:11px;background:#f3e8d21c;font-size:14px}.tally b{font:700 18px/1 var(--serif);font-variant-numeric:lining-nums}
 .switch:disabled i{opacity:.5}.rival:disabled{opacity:.3}
-html[data-photo] body::before{background:linear-gradient(#000000b3,#00000073 22%,#00000073 45%,#000000b8 68%,#000000d9),var(--wood) center/cover}html[data-photo] #how>p{background:var(--lac);border-radius:12px;margin-top:8px}
+html[data-photo] body::before{background:linear-gradient(#000000b3,#00000073 22%,#00000073 45%,#000000b8 68%,#000000d9),var(--wood) center/cover}
 .paltag{justify-self:center;margin-bottom:4px;padding:3px 11px;border-radius:10px;background:linear-gradient(#b3331f,#7a1c0b);color:#fff;font:600 13px/1.35 -apple-system,system-ui,Roboto,sans-serif;text-shadow:none;box-shadow:0 3px 10px #0007}
 .king{width:19px;height:19px;color:#e8b74e;vertical-align:-2px;margin-left:7px;flex:none}
 .past{padding:12px 14px}.past p{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:baseline;margin-top:0!important;padding:4px 0;font-size:13.5px;line-height:1.35}.past p+p{border-top:1px solid var(--line)}.past time{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}.past span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.past b{white-space:nowrap;max-width:32vw;overflow:hidden;text-overflow:ellipsis}.past .king{width:14px;height:14px;margin:0 4px 0 0}.past.gap{margin:12px 0 0}.past .link{min-height:40px}
@@ -150,7 +150,13 @@ html[data-photo] body::before{background:linear-gradient(#000000b3,#00000073 22%
 .trules .subs,.trules ul{margin:4px 0 0 2px;padding:0 0 0 14px;border-left:2px solid var(--line)}.trules .subs .switch+.switch{border-top:1px solid var(--line)}
 .trules ul{list-style:none;color:var(--dim);font-size:14px;line-height:1.35}.trules li{padding:7px 0}.trules li+li{border-top:1px solid var(--line)}
 .seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:#0005;box-shadow:inset 0 0 0 1px var(--line)}.seg button{flex:1;min-width:0;min-height:44px;border-radius:10px;font:700 18px/1.2 var(--serif);color:var(--dim);white-space:nowrap}.seg [aria-checked=true]{background:linear-gradient(#fbf3e2,#e2d0ae);color:var(--ink);box-shadow:inset 0 1px 0 #fff,0 2px 6px #0006}.seg button:disabled{opacity:.55}.seg [aria-checked=true]:disabled{opacity:1}
-.setline{min-height:38px;margin:9px 2px 4px;font-size:14px;line-height:19px;color:var(--dim)}.setline b{color:var(--bone)}
+.setline{margin:11px 2px 4px;font-size:14px;line-height:19px;color:var(--dim)}.setline b{color:var(--bone)}
+.seg.three button{font-size:17px}.seg.two{margin:2px 0 12px}.seg.two button{font-size:16.5px}
+.setsum{margin:11px 2px 0}.setsum p{font-size:15px;line-height:1.35;color:var(--dim)}.setsum p b{font:700 18px/1.2 var(--serif);color:var(--bone)}.trules .setsum ul{margin-top:6px;font-size:14.5px;line-height:1.4}
+.card.fold{padding:0}.fold summary{display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:0 18px;list-style:none;cursor:pointer;border-radius:18px;-webkit-tap-highlight-color:transparent}.fold summary::-webkit-details-marker{display:none}
+.fold summary::after{content:"";flex:none;width:9px;height:9px;margin-right:4px;border-right:2px solid var(--dim);border-bottom:2px solid var(--dim);transform:translateY(-2px) rotate(45deg);transition:transform .2s}.fold[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.fold summary:focus-visible{outline:2px solid var(--bone);outline-offset:-3px}.fold>:not(summary){margin-left:18px;margin-right:18px}.fold>:last-child:not(summary){padding-bottom:18px}.fold summary h2{margin:0}
+.howcustom{margin:-4px 2px 10px;font-size:14px}.howcustom b{color:var(--bone)}.howfoot{margin-top:10px;font-size:14px}.howfoot b{color:var(--bone);font-weight:600}.switch.box.one small{white-space:nowrap}
 /* Calza: beside the Perudo call, and quieter. */
 .row.calls{margin-top:6px;align-items:stretch}.row.calls .btn.call{margin-top:0;flex:1.7}.row.calls .feel{flex:1.7;width:auto}.row.calls .wait{flex:1.7}.btn.calza{flex:1;min-width:0;padding:6px 8px;font:700 18px/1.15 var(--serif)}.btn.calza small{display:block;margin-top:1px;font:400 12.5px/1.2 -apple-system,system-ui,Roboto,sans-serif;color:var(--dim);white-space:nowrap}
 .rnote{min-height:20px;margin-top:8px;font-size:14px;line-height:20px;text-align:center;color:var(--dim)}.rcard{margin-top:12px;padding:14px 18px 8px}.rcard h3{margin:0}.using{margin-top:4px}.using b{color:var(--bone)}
@@ -201,10 +207,11 @@ html[data-photo] body::before{background:linear-gradient(#000000b3,#00000073 22%
 
 #score{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 16px 28px}
 /* How to play: a screen of its own, over home or over a game, with Back kept in reach at the top. */
-#rules{position:fixed;inset:0;z-index:11;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:radial-gradient(90% 60% at 50% 46%,var(--glow),rgba(0,0,0,0) 60%,var(--edge)),var(--wood) center/cover;animation:callin .22s cubic-bezier(.2,.9,.3,1)}
-html[data-photo] #rules{background:linear-gradient(#000000a6,#000000a6),var(--wood) center/cover}
-.htop{position:sticky;top:0;z-index:1;display:flex;max-width:520px;margin:auto;padding:calc(var(--st) + 6px) 14px 10px;background:linear-gradient(#0b0301e6 55%,#0b030100)}.htop .back{margin:0 0 0 -4px}
-#how{max-width:520px;margin:auto;padding:0 16px calc(var(--sb) + 28px)}
+#rules{position:fixed;inset:0;z-index:11;background:#0b0301b8;display:flex;align-items:flex-end;justify-content:center}
+#rules .pane{display:block;max-height:min(90%,calc(100% - var(--st) - 12px));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-top:0}#rules.swap .pane{animation:none}
+.htop{position:sticky;top:0;z-index:2;margin:0 -20px;padding:16px 20px 12px;border-radius:24px 24px 0 0;background:#27110a;box-shadow:inset 0 1px 0 #f3e8d226,0 10px 12px -10px #000c}.htop .seg{margin:10px 0 0}
+#how{padding-top:14px}#how>.card:first-child{background:none;box-shadow:none;border-radius:0;padding:0 2px;margin-bottom:16px}#how .card{box-shadow:inset 0 0 0 1px var(--line)}#how>.card:first-child{box-shadow:none}#how .learnrow{margin:0 0 14px}
+
 .card{background:var(--lac);border-radius:18px;box-shadow:inset 0 0 0 1px var(--line),0 10px 30px #0005;padding:18px;margin-bottom:12px}
 .card p+p{margin-top:8px}.dim{color:var(--dim);font-size:15px}
 .name{display:flex;align-items:center;border-bottom:1px solid var(--line)}
@@ -249,11 +256,20 @@ html[data-photo] #rules{background:linear-gradient(#000000a6,#000000a6),var(--wo
 #pastsheet .past{margin:8px 0 0;padding:0;background:none;box-shadow:none}#keepsheet .name:last-child{border-bottom:0}
 #rules ul{padding-left:19px}#rules li{margin:7px 0}#rules li::marker{color:var(--dim)}
 
-#sheet,#install{position:fixed;inset:0;z-index:10;overflow-y:auto}
+#sheet,#install{position:fixed;inset:0;z-index:10;overflow-y:auto}#sheet{overflow:hidden}
 #sheet{background:#0b0301b8;display:flex;align-items:flex-start;justify-content:center}#sheet .pane{margin-top:auto}#sheet.high .pane{margin-top:0}
 .pane{width:100%;max-width:520px;background:#27110a;border-radius:24px 24px 0 0;padding:20px 20px calc(var(--sb) + 20px);box-shadow:0 -10px 50px #000a,inset 0 1px 0 #f3e8d226;animation:up .28s cubic-bezier(.2,.8,.3,1)}
 @keyframes up{from{transform:translateY(40%);opacity:0}}
 .pane .top{display:flex;align-items:center}.pane .top h2{flex:1}
+/* Every sheet scrolls inside itself and keeps its title and its X in view: the header is pinned to the top of the sheet, and a sheet that
+   rises from the foot always stops short of the status bar or Dynamic Island. A sheet that hangs from the top (.high) pads its header past it. */
+#sheet .pane{max-height:calc(100% - var(--st) - 12px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}#sheet.high .pane{max-height:100%}
+.pane>.top{position:sticky;top:-20px;z-index:3;margin:-20px -20px 0;padding:20px 20px 0;background:#27110a;border-radius:24px 24px 0 0;box-shadow:inset 0 1px 0 #f3e8d226}
+#sheet.high .pane>.top{top:calc(-14px - var(--st));margin-top:calc(-14px - var(--st));padding-top:calc(var(--st) + 14px);border-radius:0;box-shadow:none}
+#sheet.look .pane>.top{margin:-20px 0 0;padding:20px 20px 0}
+/* The grab handle: a sheet with an X can also be pulled down to close (app.js, "pull a sheet down"). Not on a sheet that hangs from the top. */
+.pane>.top::before,.htop::before{content:"";position:absolute;left:50%;top:7px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#f3e8d238}#sheet.high .pane>.top::before{display:none}
+.pane.pull{transition:none!important;animation:none!important}.pane.back{transition:transform .2s cubic-bezier(.2,.8,.3,1)}.pane.away{transition:transform .18s ease-in,opacity .18s ease-in;opacity:0}
 .qr{display:block;width:min(230px,60vw);margin:14px auto;border-radius:16px}
 .center{text-align:center}
 #install{background:radial-gradient(80% 45% at 50% 18%,#6b3216aa,#0000),#1c0c05;padding:calc(var(--st) + 24px) 22px calc(var(--sb) + 24px)}
@@ -320,4 +336,12 @@ h1{white-space:nowrap}
 .lquiet{margin-top:6px}.lquiet .link{flex:1}
 @media(max-width:350px){.lcard{padding:0 16px}.ltext h2{font-size:24px}.ltext p{font-size:15.5px}.ltext{min-height:150px}.lrow>span{font-size:15.5px}.lsum{font-size:14px}#newhere .btn{font-size:14px}#coach{font-size:14.5px;padding:9px 12px 8px}#newhere p b{font-size:18px}}
 @media(max-height:700px){#newhere{padding:6px 10px 8px;margin-bottom:0}#newhere p{font-size:14px;margin-bottom:6px}#newhere .btn{font-size:14px}.ltext{padding-top:4px}.c-wild .lsum{margin-top:26px;font-size:19px}.lverdict{font-size:19px}.lart{gap:6px}.lfoot .link{min-height:40px}.lways button{min-height:46px}}
-@media(prefers-reduced-motion:reduce){.scene *,.ldots i{transition:none!important}.flip .as{animation:none!important;opacity:0}.show .lladder>*,.show .lshout,.show .lrow>svg,.show .lrow .miss,.show .lking{animation:none!important}.coached{animation:none}.ltrack{scroll-behavior:auto}}
+@media(max-width:350px){.seg.three button{font-size:16px}.seg.two button{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.fold summary::after{transition:none}.scene *,.ldots i{transition:none!important}.flip .as{animation:none!important;opacity:0}.show .lladder>*,.show .lshout,.show .lrow>svg,.show .lrow .miss,.show .lking{animation:none!important}.coached{animation:none}.ltrack{scroll-behavior:auto}}
+
+/* iOS 26.1 and later give an app opened from the home screen a screen shorter than the real one (WebKit bug 301994), so the tab bar
+   stopped short and a flat strip showed under it and behind the clock. Asking for the long viewport height makes iOS hand over the
+   whole screen where that works; where it doesn't, the table picture (inset:-70px above) and the bars' shading run past the edges. */
+@media(display-mode:standalone){html{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}}
+nav::after,#more::after{content:"";position:absolute;left:0;right:0;top:100%;height:70px;background:#0b0301cc;pointer-events:none}
+.dfaces button:only-child{flex:0 0 64px;margin:0 auto}

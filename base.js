@@ -7,7 +7,9 @@ const store = {
 };
 // A phone that has never opened the app is offered the tutorial once (learn.js). Worked out here, before anything else is saved,
 // so a phone that already has anything of ours on it is never asked. learn: 'ask' until answered, then 'yes' or 'no'.
-try { if (![...Array(localStorage.length).keys()].some(i => localStorage.key(i).startsWith('perudo.'))) store.set('learn', 'ask'); } catch (e) {}
+// newPhone: the same test, kept for app.js, where a new phone starts on Standard rules and every other phone keeps what it had.
+let newPhone = false;
+try { if (![...Array(localStorage.length).keys()].some(i => localStorage.key(i).startsWith('perudo.'))) { newPhone = true; store.set('learn', 'ask'); } } catch (e) {}
 const URL_ = 'https://davidart89.github.io/perudo/';
 const svg = (n, c) => `<svg${c ? ` class="${c}"` : ''} aria-hidden="true"><use href="#i-${n}"/></svg>`;
 // Android vibrates. iPhones have no vibration for web apps, but up to iOS 26.4 flipping a hidden
