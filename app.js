@@ -7,7 +7,7 @@ function go(t) {
   tab = t; peek(false); $('#confetti').hidden = true; ruleNote = '';
   for (const s of ['cup', 'score', 'rules']) $('#' + s).hidden = s !== t;
   document.querySelectorAll('nav button').forEach(b => b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  ({ cup: drawCup, score: drawScore, rules: drawRules })[t]();
+  ({ cup: drawCup, score: drawScore, rules: drawRules })[t](); placePops();
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => { Sound.init(); if (b.dataset.tab !== tab) { Sound.tap(); go(b.dataset.tab); } });
 
@@ -585,7 +585,7 @@ function drawTableCup() {
   // only touch the page when something changed, so a tap is never lost to a redraw
   if (drawn.say !== say || !$('#say').innerHTML) $('#say').innerHTML = say;
   if (drawn.b !== b || !$('#buttons').innerHTML) { $('#buttons').innerHTML = b; const pk = $('#peek'); if (pk) holdToPeek(pk); feel($('#buttons .call')); }
-  drawn = { say, b };
+  drawn = { say, b }; placePops();
 }
 let drawn = {};
 const noPal = g => g.skip ? 'No palifico: only two players left' : g.again ? 'No palifico: only once per player' : ''; // why a player on one die gets no palifico round
@@ -736,7 +736,7 @@ function undoNote(u) { // what every phone says after an undo
   if (u.kind === 'call') return `${I ? 'You' : nm(u.by)} undid ${whose} ${u.cz ? 'Calza' : 'Perudo'} call. Everyone rolls again.`;
   return `${I ? 'You' : nm(u.by)} ${own ? 'took' : 'gave'} ${u.who === me ? 'your' : own ? 'their' : nm(u.who) + '’s'} die back. Everyone rolls again.`;
 }
-function tell(text) { const t = document.createElement('p'); t.className = 'note'; t.textContent = text; $('#toasts').append(t); while ($('#toasts').children.length > 2) $('#toasts').firstChild.remove(); setTimeout(() => t.remove(), 5000); } // a note from the table itself
+function tell(text) { const t = document.createElement('p'); t.className = 'note'; t.textContent = text; $('#toasts').append(t); while ($('#toasts').children.length > 2) $('#toasts').firstChild.remove(); placePops(); setTimeout(() => t.remove(), 5000); } // a note from the table itself
 function openOnline() {
   Sound.init(); Sound.tap(); const s = $('#sheet'); newRules = cleanRules(myRules); // a new table starts from the rules this player chose last (a change on this sheet is saved at once, so this is always up to date)
   s.innerHTML = `<div class="pane" role="dialog" aria-modal="true" aria-label="Play online">${sheetTop('Play online')}<p class="dim">Everyone’s phone joins one table, in the same room or miles apart. The app counts the dice and keeps score. You can add bots once you’re in.</p>
@@ -780,23 +780,45 @@ async function seatMe(how, saved) {
 }
 
 /* ---------- chat ---------- */
-// Lives in memory for this table only. Quick lines take one tap; typing is there for the longer insults.
-const QUICK = ['Liar!', 'No chance', 'Prove it', 'Hurry up!', 'Nice one', 'I’m scared', 'Easy', 'Drink!'], FACES = ['😂', '🤥', '🔥', '💀', '👑', '🍻'];
+// Lives in memory for this table only. The Chat button opens a small tray (openTray): a face or a quick line takes one tap and you are back in the game.
+// The full chat (openChat) is one more tap away, for reading back and for typing the longer insults. What anyone says pops up on every phone for a moment (pop).
+const QUICK = ['Liar!', 'No chance', 'Nice one', 'Hurry up', 'Easy', 'Good game', 'Prove it', 'Drink!'], FACES = ['😂', '🤥', '🔥', '💀', '👑', '🍻'];
 let chat = { room: '', list: [] }, unread = 0, draft = ''; try { chat = JSON.parse(sessionStorage.getItem('chat')) || chat; } catch (e) {}
 const chatting = () => !$('#sheet').hidden && !!$('#chatlog');
 function heardSay(m, mine, bot) { // bot: table talk from a bot, kept in the chat but never counted as unread
   if (chat.room !== Table.t.room) chat = { room: Table.t.room, list: [] };
   chat.list = [...chat.list, { name: m.name, text: m.text, mine: !!mine, bot: !!bot }].slice(-60); try { sessionStorage.setItem('chat', JSON.stringify(chat)); } catch (e) {}
   if (chatting()) drawLog(); if (mine) return;
-  Sound.pop(); if (chatting()) return; if (!bot) { unread++; drawChat(); } toast(m);
+  Sound.pop(); if (chatting()) return; if (!bot) { unread++; drawChat(); } pop(m, bot);
 }
-function toast(m) {
-  const t = document.createElement('p'), b = document.createElement('b'); b.textContent = m.name; t.append(b, m.text); $('#toasts').append(t);
-  while ($('#toasts').children.length > 2) $('#toasts').firstChild.remove(); setTimeout(() => t.remove(), 4200);
+// A line someone just said, shown for a moment on whatever tab is up: their cup, their name and the line; a face on its own is drawn large.
+// It never takes a tap (the whole #toasts layer lets them through), at most three show at once, and placePops keeps them off the dice, the bid and the buttons.
+// mine: the quiet "Sent" after your own quick line.
+const LONE = (() => { try { return new RegExp('^(?:[\\p{Extended_Pictographic}\\p{Emoji_Modifier}\\u200d\\ufe0f\\u{1f1e6}-\\u{1f1ff}]|\\s){1,12}$', 'u'); } catch (e) { return /^\b$/; } })(), POP = 2800;
+function pop(m, bot, mine) {
+  const box = $('#toasts'), t = document.createElement('p'), n = !bot && !mine && m.id && Table.on ? Table.note(m.id) : null;
+  t.className = 'pop' + (mine ? ' mine' : '') + (LONE.test(m.text) ? ' big' : '');
+  t.innerHTML = (mine ? '<b>Sent</b>' : `<i>${bot ? svg('bot') : n ? Looks.art(n.cup, n.mark) : ''}</i><b>${esc(m.name)}</b>`) + `<span>${esc(m.text)}</span>`;
+  box.append(t); while (box.querySelectorAll('.pop').length > 3) box.querySelector('.pop').remove(); placePops();
+  setTimeout(() => { if (matchMedia('(prefers-reduced-motion:reduce)').matches) return t.remove(); t.classList.add('gone'); setTimeout(() => t.remove(), 260); }, mine ? 1300 : POP);
 }
+// Under the Chat button when three short lines fit there; on a short phone, where the dice come up close to it, along the very top instead, one line each.
+// Either way the oldest lines go first until nothing reaches the dice or the line with the bid.
+function placePops() {
+  const box = $('#toasts'); box.classList.remove('top'); if (!box.firstChild) return; let lim = innerHeight;
+  if (tab === 'cup' && Table.on && $('#call').hidden) {
+    lim = $('#say').getBoundingClientRect().top;
+    if (cup.phase !== 'ready' && cup.dice.length) { const m = $('#table').getScreenCTM(); if (m) lim = Math.min(lim, m.f + m.d * (Math.min(...cup.dice.map(d => d.y)) - 58)); } // where the highest die begins, whether or not the cup is up
+  }
+  const over = () => box.getBoundingClientRect().bottom > lim - 4;
+  if (box.getBoundingClientRect().top + 112 > lim - 4) box.classList.add('top');
+  for (let p; over() && (p = [...box.children].find(c => c !== box.lastChild && c.classList.contains('pop')));) p.remove();
+}
+if (window.ResizeObserver) new ResizeObserver(placePops).observe(stage);
 function drawChat() { // the button, with a dot when there’s something new
   const b = $('#chat'); b.hidden = !Table.on || Table.local; if (!Table.on) { unread = 0; $('#toasts').textContent = ''; if (chat.list.length) { chat = { room: '', list: [] }; try { sessionStorage.removeItem('chat'); } catch (e) {} } }
-  b.lastChild.hidden = !unread; b.lastChild.textContent = unread > 9 ? '9+' : unread || ''; b.setAttribute('aria-label', unread ? `Chat, ${unread} new` : 'Chat');
+  for (const i of [b.lastChild, $('.tochat i')]) if (i) { i.hidden = !unread; i.textContent = unread > 9 ? '9+' : unread || ''; }
+  b.setAttribute('aria-label', unread ? `Chat, ${unread} new` : 'Chat');
 }
 function drawLog() {
   const l = $('#chatlog'), list = Table.on && chat.room === Table.t.room ? chat.list : [];
@@ -811,14 +833,20 @@ function typeBox() {
   $('#typebox').append(f);
 }
 function sendTyped() { if (!say(draft)) return; draft = ''; const f = $('#typebox iframe'), i = f && f.contentDocument.querySelector('input'); if (i) i.value = ''; }
-$('#chat').onclick = () => {
-  Sound.init(); Sound.tap(); if (!Table.on) return; const s = $('#sheet'); s.classList.remove('look'); s.classList.add('high'); unread = 0; $('#toasts').textContent = '';
+const quickRows = () => `<div class="quick faces">${FACES.map(q => `<button data-a="quick">${q}</button>`).join('')}</div><div class="quick">${QUICK.map(q => `<button data-a="quick">${q}</button>`).join('')}</div>`;
+function openTray() { // the Chat button: a small tray at the foot of the screen, with the game still in view above it
+  Sound.init(); Sound.tap(); if (!Table.on || Table.local) return; const s = $('#sheet'); s.classList.remove('look', 'high'); s.classList.add('tray');
+  s.innerHTML = `<div class="pane" role="dialog" aria-modal="true" aria-label="Quick chat">${quickRows()}<button class="tochat" data-a="fullchat" aria-label="Open the chat to read or type"><span>Type a message</span>${svg('chat')}Chat<i hidden></i></button></div>`;
+  s.hidden = false; drawChat();
+}
+function openChat() { // the whole chat: what was said, the same quick lines, and the box to type in
+  Sound.tap(); if (!Table.on) return; const s = $('#sheet'); s.classList.remove('look', 'tray'); s.classList.add('high'); unread = 0; $('#toasts').textContent = '';
   s.innerHTML = `<div class="pane" role="dialog" aria-modal="true" aria-label="Chat"><div class="top"><h2>Chat</h2><button class="icon" data-a="close" aria-label="Close">${svg('x')}</button></div><div id="chatlog"></div>
-    <div class="quick">${QUICK.map(q => `<button data-a="quick">${q}</button>`).join('')}</div><div class="quick faces">${FACES.map(q => `<button data-a="quick">${q}</button>`).join('')}</div>
-    <div class="row"><div id="typebox"></div><button class="btn main" style="flex:none" data-a="sendtyped">Send</button></div></div>`;
+    ${quickRows()}<div class="row"><div id="typebox"></div><button class="btn main" style="flex:none" data-a="sendtyped">Send</button></div></div>`;
   s.hidden = false; typeBox(); drawLog(); drawChat();
-};
-new MutationObserver(() => { const f = $('#typebox iframe'); if ($('#sheet').hidden && f) f.remove(); }).observe($('#sheet'), { attributes: true, attributeFilter: ['hidden'] });
+}
+$('#chat').onclick = openTray;
+new MutationObserver(() => { const s = $('#sheet'), f = $('#typebox iframe'); if (s.hidden) { s.classList.remove('tray'); if (f) f.remove(); } }).observe($('#sheet'), { attributes: true, attributeFilter: ['hidden'] });
 
 /* ---------- table rules ---------- */
 // The rules a table plays. Two sets, House rules (ours, the default) and Standard rules (the published ones), picked in one tap at the top
@@ -968,7 +996,8 @@ $('#sheet').onclick = e => {
   if (a === 'undoit') { const u = undoing; undoing = null; s.hidden = true; if (!Table.on || !sameUndo(undoNow(), u) || !Table.undo(u)) lateUndo(); return; } // the table has the last word
   if (a === 'leavebots') { s.hidden = true; return quitBots(); }
   if (a === 'endgame') { s.hidden = true; game = null; quip = ''; store.set('game', null); return drawScore(); }
-  if (a === 'quick') { if (say(b.textContent)) s.hidden = true; return; } if (a === 'sendtyped') return sendTyped(); // a quick line drops you straight back in the game
+  if (a === 'quick') { const q = b.textContent; if (say(q)) { s.hidden = true; pop({ text: q }, false, true); } return; } if (a === 'sendtyped') return sendTyped(); // a quick line drops you straight back in the game, with a brief "Sent"
+  if (a === 'fullchat') return openChat();
   if (a === 'sendcode') navigator.share({ text: `Poesdo table ${Table.code}. Open Poesdo, tap Play online and type ${Table.code}. Don’t have it yet? ${URL_}` }).catch(() => {});
   if (a === 'leavetable') { b.disabled = true; b.textContent = 'Leaving…'; quip = ''; Table.leave(); }
   if (a === 'close') shut(); if (a === 'copy') copy(b); if (a === 'how') { s.hidden = true; showInstall(); }
