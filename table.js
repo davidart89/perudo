@@ -79,7 +79,7 @@ const Table = (() => {
   else if (seat) { const c = store.get('crew', null); if (c && c.room === T.room && T.keeper === me.id) P = c.notes; } // this phone was playing the bots
   const isBot = id => String(id).startsWith('bot-');
   const fresh = t => t && !t.closed && Date.now() - t.ts < LIFE;
-  // Which copy of the table wins? Later round first, then a Perudo call beats a raise made at the same moment.
+  // Which copy of the table wins? Later round first, then a Dudo call beats a raise made at the same moment.
   const called = t => t.phase === 'open' ? 1 : 0;
   const newer = (a, b) => {
     if (!b) return true;
@@ -203,8 +203,8 @@ const Table = (() => {
     async create(name, rules) {
       setName(name);
       for (let i = 0; i < 6; i++) {
-        const code = String(100 + rand(900)), got = await look(code, true); if (got === 'cancel') { Net.close(); T = null; return got; } if (got === 'offline') { Net.close(); return 'Can’t connect. Check your signal and try again.'; } if (got) continue;
-        const room = uid(); sit(code, room); put(blank(room, rules)); sendMe(); changed(null); return '';
+        const code = String(1000 + rand(9000)), got = await look(code, true); if (got === 'cancel') { Net.close(); T = null; return got; } if (got === 'offline') { Net.close(); return 'Can’t connect. Check your signal and try again.'; } if (got) continue;
+        const room = uid(); sit(code, room); T = null; put(blank(room, rules)); sendMe(); changed(null); return ''; // T = null: a relay may still hold the last, closed table on this code, and nothing of it (its bots least of all) belongs at a new one
       }
       return 'Couldn’t find a free code. Try again.';
     },
@@ -220,7 +220,7 @@ const Table = (() => {
       if (got === 'offline') { Net.close(); T = null; return 'Can’t connect. Check your signal and try again.'; }
       if (got && club && got.club !== club) { Net.close(); T = null; return `Another table is using ${code} right now. If it’s your friends, type the code and tap Join.`; }
       const room = got ? got.room : uid(); sit(code, room);
-      if (got) { store.set('table', T); sendMe(); sendT(); } else { put(blank(room, rules, club || uid())); sendMe(); }
+      if (got) { store.set('table', T); sendMe(); sendT(); } else { T = null; put(blank(room, rules, club || uid())); sendMe(); }
       changed(null); seated(); return '';
     },
     onSay(f) { onSay = f; },
@@ -271,13 +271,13 @@ const Table = (() => {
     dudo() { if (T.phase === 'roll') put({ phase: 'open', by: me.id, cz: null }); },
     // Calza: the call that the last bid is exactly right. Any player with dice except the bidder, whoever's turn it is, at a table that has
     // the rule on; never in a palifico round or with two players left. T.cz holds the round it was called in, so nothing stale can turn a
-    // later Perudo call into one. Where bids are out loud the table can't know the bidder, so anyone with dice may call.
+    // later Dudo call into one. Where bids are out loud the table can't know the bidder, so anyone with dice may call.
     calzaOk(i) { if (!T || !T.calza || T.phase !== 'roll' || i < 0) return false; const g = this.game(), l = T.bids[T.bids.length - 1]; return Rules.canCalza(g) && g.left[i] > 0 && (T.tap ? !!l && l.i !== i : true); },
     get czCall() { return !!T && T.phase !== 'roll' && !!T.cz && T.cz === T.rid; }, // the call on the table is a Calza
     callCalza() { if (!this.calzaOk(T.players.findIndex(p => p.id === me.id))) return false; put({ phase: 'open', by: me.id, cz: T.rid }); return true; },
     gain(i) { if ((T.phase === 'open' || T.phase === 'pick') && this.czCall) round({ ev: [...T.ev, []], won: { game: T.game, at: Object.assign({}, T.won && T.won.game === T.game ? T.won.at : {}, { [T.ev.length]: i }) }, die: null }); }, // exactly right: the caller takes a die back (never above five) and starts the next round
     lose(i, hand) { if (T.phase === 'open' || T.phase === 'pick') { const rid = uid(); round({ rid, ev: [...T.ev, [i]], die: hand ? { rid, e: T.ev.length + 1, by: me.id } : null }); } }, // hand: someone tapped who lost (the app could not work it out), so die says who tapped and they can take a mis-tap back
-    // Undo is for a slip of the hand, and only your own: your latest bid (until the next player bids or calls), your Perudo call (the app only
+    // Undo is for a slip of the hand, and only your own: your latest bid (until the next player bids or calls), your Dudo call (the app only
     // offers it until your phone shows the dice) or your own tap on who lost a die, where the app did not work the loser out itself (until the
     // next bid). Nobody can undo what another player or a bot did, and once the dice are counted the round stands. T.und is the last undo: who
     // did it and what it took back, for every phone to show, and the point the table was left at, which can't be stepped back from again.

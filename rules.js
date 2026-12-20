@@ -1,4 +1,4 @@
-// Perudo bidding rules and scorekeeping. Pure functions, no page access.
+// Dudo bidding rules and scorekeeping. Pure functions, no page access.
 (function (root) {
   const NAMES = ['', 'ones', 'twos', 'threes', 'fours', 'fives', 'sixes'];
   const say = (q, f) => q + ' ' + (q === 1 ? ['', 'one', 'two', 'three', 'four', 'five', 'six'][f] : NAMES[f]);

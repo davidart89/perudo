@@ -69,13 +69,13 @@ function botsTurn() {
     const key = 'bid' + t.rid + t.bids.length, seat = turn(g);
     if (plan.key !== key) {
       const last = lastBid(), see = i => ({ me: i, dice: Table.note(P[i].id).hand, left: g.left, bids: t.bids, strict: !!t.strict, palifico: g.palifico, turn: i === seat, ones: !!t.ones, same: !!t.same, flip: !!t.flip, calza: Table.calzaOk(i) });
-      if (last && (anyone() || t.calza)) for (let i = 0; i < P.length; i++) { // someone out of turn may jump in: with Perudo where anyone can call, with Calza wherever it is on
+      if (last && (anyone() || t.calza)) for (let i = 0; i < P.length; i++) { // someone out of turn may jump in: with Dudo where anyone can call, with Calza wherever it is on
         const o = botOf(P[i].id); if (!o || i === seat || i === last.i || !g.left[i]) continue; const d = Brain.decide(see(i), o, Math.random);
         if (d.call && anyone()) return after(key, (1000 + Math.random() * 1200) * quick, () => Table.botCalls(P[i].id));
         if (d.calza) return after(key, (1400 + Math.random() * 1200) * quick, () => Table.botCalls(P[i].id, true));
       }
       const o = botOf(P[seat].id); if (!o) { plan = { key }; return; } // your turn
-      const d = Brain.decide(see(seat), o, Math.random), ms = Math.max(last && quick === 1 ? 2000 : 0, (1100 + Math.random() * 1300 + (d.close ? 900 : 0)) * o.pace * quick); // close calls take a little longer; while a person is in, at least 2 s to call Perudo first
+      const d = Brain.decide(see(seat), o, Math.random), ms = Math.max(last && quick === 1 ? 2000 : 0, (1100 + Math.random() * 1300 + (d.close ? 900 : 0)) * o.pace * quick); // close calls take a little longer; while a person is in, at least 2 s to call Dudo first
       return after(key, ms, d.calza ? () => Table.botCalls(P[seat].id, true) : d.call ? () => Table.botCalls(P[seat].id) : () => { if (Table.bid(seat, d.bid.q, d.bid.f)) chatter(P[seat].id, 'bid', last ? .22 : .12); else plan = { key: '' }; }); // refused: the table moved on, think again
     }
     if (plan.act && Date.now() >= plan.at && (linked || (!peeking && !coachWait()))) { const act = plan.act; plan.act = null; act(); }

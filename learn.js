@@ -17,7 +17,7 @@ const Learn = (() => {
       <g class="sdice">${dice.map((f, i) => { const [x, y] = SLOTS[dice.length][i]; return `<image href="${Looks.die(me.bones, f, pose[i])}" x="${x - DIE / 2}" y="${y - DIE / 2}" width="${DIE}" height="${DIE}" transform="rotate(${turn[i]} ${x} ${y})"/>`; }).join('')}</g>
       <g class="slift"><image href="${Looks.cups[Looks.cup(me.cup)].art}" x="-20" y="50" width="400" height="400"/><g transform="translate(-20 50)">${Looks.mark(Looks.cup(me.cup), me.mark)}</g></g></svg>`;
   }
-  const SHOW = { you: [1, 3, 5, 5, 6], them: [2, 2, 4, 5, 6], bid: { q: 5, f: 5 } }; // the hand on the Perudo card
+  const SHOW = { you: [1, 3, 5, 5, 6], them: [2, 2, 4, 5, 6], bid: { q: 5, f: 5 } }; // the hand on the Dudo card
   function cards() {
     const me = Table.me, r = rookie(), g = Brain.BOTS.granny, seat = (k, m, n) => `<div>${Looks.art(k, m)}<span>${n}</span></div>`;
     const c = [0, 0, 0, 0, 0, 0, 0]; [...SHOW.you, ...SHOW.them].forEach(f => c[f]++); const sum = sumUp(c, SHOW.bid, false), hit = f => f === SHOW.bid.f ? 'hit' : f === 1 ? 'hit ace' : 'miss';
@@ -33,8 +33,8 @@ const Learn = (() => {
         art: `<div class="lladder">${bidArt(2, 4)}${bidArt(2, 6)}${bidArt(3, 2)}</div><em class="lcap">More dice, or a higher face</em>` },
       { h: 'You can bid on ones', p: 'Ones are rarer, so switching to ones takes half the dice, rounded up. Switching back takes double plus one.', small: 'The app only offers bids that are allowed.', cls: 'c-up c-ones',
         art: `<div class="lladder">${bidArt(5, 4)}${bidArt(3, 1)}${bidArt(7, 2)}</div><em class="lcap">Half to ones, double plus one back</em>` },
-      { h: 'Don’t believe it? Call Perudo!', p: 'On your turn, call instead of bidding. All the cups lift. Enough dice: the caller loses a die. Too few: the bidder loses one.', cls: 'c-call',
-        art: `<p class="lshout">Perudo!</p><div class="lrows">${row('You', me.cup, me.mark, SHOW.you)}${row(r.name, r.cup, r.mark, SHOW.them)}</div><p class="lsum">${r.name} bid ${sum.text}</p><p class="lverdict">${sum.n >= SHOW.bid.q ? 'You lose a die' : r.name + ' loses a die'}</p>` },
+      { h: 'Don’t believe it? Call Dudo!', p: 'On your turn, call instead of bidding. All the cups lift. Enough dice: the caller loses a die. Too few: the bidder loses one.', cls: 'c-call',
+        art: `<p class="lshout">Dudo!</p><div class="lrows">${row('You', me.cup, me.mark, SHOW.you)}${row(r.name, r.cup, r.mark, SHOW.them)}</div><p class="lsum">${r.name} bid ${sum.text}</p><p class="lverdict">${sum.n >= SHOW.bid.q ? 'You lose a die' : r.name + ' loses a die'}</p>` },
       { h: 'Last one with dice wins', p: 'No dice left and you’re out. When someone is down to one die the app tells you what changes. That round is called palifico.', cls: 'c-win',
         art: Looks.art(me.cup, me.mark, 'lking', true) }
     ];
@@ -150,10 +150,10 @@ const Learn = (() => {
     },
     judge(v, lv) {
       const w = weigh(v), l = v.last, m = floor(v), fits = w.need > v.k ? 'no' : w.need <= 0 ? 'yes' : word(w.p), ring = fits === 'no' || fits === 'unlikely' ? '.btn.call' : fits === 'a toss-up' ? '' : '.picker';
-      const tail = fits === 'no' ? `${holding(v, w.n, l.f)} and ${v.name} has only ${dice(v.k)}, so the bid can’t be true. Call Perudo!`
+      const tail = fits === 'no' ? `${holding(v, w.n, l.f)} and ${v.name} has only ${dice(v.k)}, so the bid can’t be true. Call Dudo!`
         : fits === 'yes' ? `${holding(v, w.n, l.f, true)}, so the bid is true. ${m == null ? 'No higher bid is possible.' : `Bid higher: ${raise(v)}.`}`
-        : `${holding(v, w.n, l.f)}, so ${v.name} needs ${w.need} more from ${dice(v.k)}. That is ${fits}. ${fits === 'unlikely' ? 'Good time to call Perudo!' : m == null ? 'No higher bid is possible, so you have to call Perudo!' : fits === 'likely' ? `Bid higher: ${raise(v)}.` : 'Your choice: bid higher, or call Perudo!'}`;
-      if (lv !== 'full') return { ring, say: [`${v.name} bid ${w.bid}. ${fits === 'no' || fits === 'yes' ? tail : `${holding(v, w.n, l.f)}, so ${v.name} needs ${w.need} more from ${dice(v.k)}: ${fits}.${fits === 'unlikely' ? ' Good time to call Perudo!' : ''}`}`] };
+        : `${holding(v, w.n, l.f)}, so ${v.name} needs ${w.need} more from ${dice(v.k)}. That is ${fits}. ${fits === 'unlikely' ? 'Good time to call Dudo!' : m == null ? 'No higher bid is possible, so you have to call Dudo!' : fits === 'likely' ? `Bid higher: ${raise(v)}.` : 'Your choice: bid higher, or call Dudo!'}`;
+      if (lv !== 'full') return { ring, say: [`${v.name} bid ${w.bid}. ${fits === 'no' || fits === 'yes' ? tail : `${holding(v, w.n, l.f)}, so ${v.name} needs ${w.need} more from ${dice(v.k)}: ${fits}.${fits === 'unlikely' ? ' Good time to call Dudo!' : ''}`}`] };
       return { ring, say: [`${v.name} bid ${w.bid}. That means at least ${say(l.q, l.f)} under ${v.t.players.length === 2 ? 'both' : 'all the'} cups${v.pal ? '' : l.f === 1 ? '. Ones aren’t wild for a bid on ones: only the ones count' : ', counting wild ones'}. With ${v.total} dice in play, ${about(v.total, v.pal, l.f)} ${l.f === 1 ? 'ones' : 'of any face'} is normal.`, tail] };
     },
     doubt: v => TEXT.judge(v, 'light'),
@@ -165,11 +165,11 @@ const Learn = (() => {
     ones(v) {
       const l = v.last, R = v.rules, m = Rules.least(l, 1, R); return { ring: '.picker', say: [`You can bid on ones too. Ones aren’t wild for a bid on ones, so there are fewer of them. Switching to ones takes half the dice, rounded up: after ${say(l.q, l.f)}, that is ${say(m, 1)}.`] };
     },
-    wait: v => ({ say: [`Your bid is in. Now ${v.name} has to bid higher or call Perudo!`] }),
+    wait: v => ({ say: [`Your bid is in. Now ${v.name} has to bid higher or call Dudo!`] }),
     reveal(v, lv) {
       const c = counted(v), l = v.last, loses = c.me ? 'you lose a die' : `${v.name} loses a die`;
       if (lv !== 'full') return { ring: '.totals', say: [`${c.sum}. The bid was ${say(l.q, l.f)}, so ${loses}.`] };
-      return { ring: '.totals', say: [`${c.called ? 'You' : v.name} called Perudo! on ${c.mine ? 'your' : v.name + '’s'} bid of <b>${say(l.q, l.f)}</b>. All the dice are counted: ${c.sum}.`, c.held ? `That is at least ${l.q}, so the bid was true and ${loses}.` : `That is fewer than ${l.q}, so the bid was false and ${loses}.`] };
+      return { ring: '.totals', say: [`${c.called ? 'You' : v.name} called Dudo! on ${c.mine ? 'your' : v.name + '’s'} bid of <b>${say(l.q, l.f)}</b>. All the dice are counted: ${c.sum}.`, c.held ? `That is at least ${l.q}, so the bid was true and ${loses}.` : `That is fewer than ${l.q}, so the bid was false and ${loses}.`] };
     },
     wild(v) { const c = counted(v); return { ring: '.totals', say: [`Wild ones made the bid true: ${c.sum}. So ${c.me ? 'you lose a die' : `${v.name} loses a die`}.`] }; },
     ilost: v => ({ ring: '[data-a=roll]', say: [`You lost a die, so you roll ${v.g.left[v.i]} now. Whoever loses a die starts the next round, so you open the bidding.`] }),
@@ -204,15 +204,15 @@ const Learn = (() => {
     if (t.phase === 'open') s = v.last && verdict(g) && holdUp().full ? TEXT.reveal(v, 'light').say[0] : 'The dice are being counted.';
     else if (cup.rid !== t.rid || cup.phase === 'ready') { s = 'Roll your dice: tap Roll or shake the phone.'; ring = '[data-a=roll]'; }
     else if (waiting().length) s = `Wait for ${v.name} to roll.`;
-    else if (turn(g) !== i) s = v.last ? `Your bid is in. Wait for ${v.name} to bid higher or call Perudo!` : `${v.name} opens this round. Peek at your dice while you wait.`;
+    else if (turn(g) !== i) s = v.last ? `Your bid is in. Wait for ${v.name} to bid higher or call Dudo!` : `${v.name} opens this round. Peek at your dice while you wait.`;
     else if (!v.last) { const x = TEXT.open(v, 'light'); s = x.say[0]; ring = x.ring; }
     else {
       const w = weigh(v), d = move(v), b = d.bid, often = Math.round(w.p * 10), held = b ? Rules.count(v.hand, b.f, v.pal) : 0, up = b ? `bid <b>${say(b.q, b.f)}</b>${held ? `. You hold ${held} of them` : ''}.` : '';
-      if (w.need > v.k) { s = `${v.name} bid ${w.bid}. ${holding(v, w.n, v.last.f)} and ${v.name} has only ${dice(v.k)}, so it can’t be true. Your best move: call Perudo!`; ring = '.btn.call'; }
+      if (w.need > v.k) { s = `${v.name} bid ${w.bid}. ${holding(v, w.n, v.last.f)} and ${v.name} has only ${dice(v.k)}, so it can’t be true. Your best move: call Dudo!`; ring = '.btn.call'; }
       else if (w.need <= 0) { s = `${v.name} bid ${w.bid}. ${holding(v, w.n, v.last.f, true)}, so it is true. ${b ? 'Your best move: ' + up : 'No higher bid is possible.'}`; ring = '.picker'; }
       else {
         const call = !b;
-        s = `${v.name} bid ${w.bid}. ${holding(v, w.n, v.last.f)}, so ${v.name} needs ${w.need} more from ${dice(v.k)}. That works out ${often <= 0 ? 'almost never' : often >= 10 ? 'almost always' : `about ${often} times in 10`}. ${call && w.p >= .5 ? 'No higher bid looks safe, so your best move: call Perudo!' : `Your best move: ${call ? 'call Perudo!' : up}`}`; ring = call ? '.btn.call' : '.picker';
+        s = `${v.name} bid ${w.bid}. ${holding(v, w.n, v.last.f)}, so ${v.name} needs ${w.need} more from ${dice(v.k)}. That works out ${often <= 0 ? 'almost never' : often >= 10 ? 'almost always' : `about ${often} times in 10`}. ${call && w.p >= .5 ? 'No higher bid looks safe, so your best move: call Dudo!' : `Your best move: ${call ? 'call Dudo!' : up}`}`; ring = call ? '.btn.call' : '.picker';
       }
     }
     cur = { kind: 'hint', key: 'hint', say: [s], ring, part: 0, sig: sig() }; log.push({ kind: 'hint', lv: 'ask', text: s.replace(/<[^>]+>/g, ''), snap: snap() }); Sound.tap(); paint();
@@ -241,10 +241,10 @@ const Learn = (() => {
   };
   function ended() { // the practice game is over: a short summary and the four ways on
     const v = view(), won = v.g.winner === v.i, n = v.t.ev.length, c = C.calls, r = C.right, s = $('#sheet');
-    const calls = !c ? '' : c === 1 ? ` You called Perudo! once and were ${r ? 'right' : 'wrong'}.` : ` You called Perudo! ${c} times and got ${r} right.`;
+    const calls = !c ? '' : c === 1 ? ` You called Dudo! once and were ${r ? 'right' : 'wrong'}.` : ` You called Dudo! ${c} times and got ${r} right.`;
     const way = (a, icon, t, d) => `<button data-a="${a}">${svg(icon)}<span>${t}<small>${d}</small></span></button>`;
     s.innerHTML = `<div class="pane lend" role="dialog" aria-modal="true" aria-label="Practice game over">${sheetTop(won ? 'You beat ' + v.name + '!' : v.name + ' won this one')}<p class="dim">${won ? `${n} rounds, and you kept ${dice(v.g.left[v.i])}.` : `${n} rounds, and ${v.name} kept ${dice(v.g.left[v.him])}. It happens to everyone.`}${calls}</p><p class="dim">You know the game now. Pick a way to play.</p>
-      <div class="lways" role="group" aria-label="Ways to play">${way('endbots', 'bot', 'Play the bots', 'On your own. Nothing leaves this phone.')}${way('endonline', 'people', 'Play online', 'Friends, bots or both. Share a 3-digit code.')}${way('endmine', 'cup', 'Just my dice', 'In person. This phone is only your cup.')}${way('endkeep', 'score', 'Keep score', 'One phone, a game in person.')}</div>
+      <div class="lways" role="group" aria-label="Ways to play">${way('endbots', 'bot', 'Play the bots', 'On your own. Nothing leaves this phone.')}${way('endonline', 'people', 'Play online', 'Friends, bots or both. Share the table code.')}${way('endmine', 'cup', 'Just my dice', 'In person. This phone is only your cup.')}${way('endkeep', 'score', 'Keep score', 'One phone, a game in person.')}</div>
       <div class="row lquiet"><button class="link" data-a="endagain">Practice again</button><button class="link" data-a="endhome">Back to home</button></div></div>`;
     s.classList.remove('look', 'high'); $('#toasts').textContent = ''; s.hidden = false;
   }
@@ -257,7 +257,7 @@ const Learn = (() => {
     const home = !inGame(), pr = practising(), offer = home && asked();
     if (!home && !pr) answer('no'); // sat down at a table without answering: they know how to play
     $('#newhere').hidden = !offer; $('#hint').hidden = !pr || tableGame().winner != null;
-    if (!el.hidden && Table.on && Table.t.phase === 'open' && viewed !== Table.t.rid) close(); // a Perudo call comes first
+    if (!el.hidden && Table.on && Table.t.phase === 'open' && viewed !== Table.t.rid) close(); // a Dudo call comes first
     if (!pr) { cur = null; return paint(); }
     const t = Table.t; if (!C || C.game !== t.game) { const was = store.get('coach', null); C = was && was.game === t.game ? was : fresh(t.game); cur = null; keep(); }
     if (peeking && cup.rid === t.rid && C.look !== t.rid) { C.look = t.rid; keep(); }
