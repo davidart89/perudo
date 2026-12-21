@@ -134,10 +134,26 @@ function move(from, to) {
       [...document.querySelectorAll('#dice .tum')].forEach((g, i) => { const d = cup.dice[i]; if (!d) return; const w = (i % 2 ? 1 : -1) * (2.2 + Math.random() * 1.6), k = a => `translate(0,${a < 0 ? -1.2 : 0}px) rotate(${d.r + a}deg)`; g.animate([{ transform: k(w), easing: 'ease-in-out' }, { transform: k(-w * .55), easing: 'ease-in-out' }, { transform: k(w * .22), easing: 'ease-in-out' }, { transform: k(0) }], { duration: 300 + i * 12, delay: 40 + i * 22, fill: 'backwards' }); });
     }
   } else { // back down over the dice: a quick drop and a soft thud
-    const ms = from === 'open' ? 170 : 130;
-    lifting = lift.animate([{ transform: start }, { transform: end }], { duration: ms, easing: 'cubic-bezier(.45,0,.85,.55)' });
-    press([[0, 1, 1], [.28, 1.02, .97], [.62, .996, 1.007], [1, 1, 1]], 190, ms - 10);
+    const ms = from === 'open' ? 170 : 130, hold = stay; stay = 0; // hold: a lost die is on its way out first
+    lifting = lift.animate([{ transform: start }, { transform: end }], { duration: ms, delay: hold, fill: 'backwards', easing: 'cubic-bezier(.45,0,.85,.55)' });
+    press([[0, 1, 1], [.28, 1.02, .97], [.62, .996, 1.007], [1, 1, 1]], 190, hold + ms - 10);
   }
+}
+// A lost die leaves. When the round ends and this player has one die fewer, one of the dice lying open (the one nearest an edge) is flicked off the
+// side of the table, and the cup waits PART ms before it comes down over the rest. Nothing in the game waits for it: the next round has already begun,
+// and a roll started meanwhile brings the cup straight down (`parted`). The knocks of Sound.lose (or gone, or palifico) play at this moment already.
+const PART = 200, AWAY = 430; // ms the cup waits, and the die takes to go
+let parting = 0, stay = 0, drawnFor = '';
+const parted = () => { clearTimeout(parting); parting = 0; stage.classList.remove('parting'); };
+const leave = () => { try { return part(); } catch (e) { return false; } }; // an old browser: the die is simply gone
+function part() {
+  const gs = [...$('#dice').children], far = g => Math.abs(g.transform.baseVal.getItem(0).matrix.e - 180), most = Math.max(...gs.map(far)), g = pick(gs.filter(x => far(x) > most - 15)), m = $('#table').getScreenCTM(); if (!g || !g.animate || !m) return false;
+  const { e: x, f: y } = g.transform.baseVal.getItem(0).matrix, dir = x === 180 ? pick([-1, 1]) : Math.sign(x - 180), px = m.e + m.a * x, go = Math.min(900, (dir > 0 ? innerWidth - px : px) / m.a + 100), to = x + dir * go, turn = dir * (50 + Math.random() * 30), drift = Math.random() * 30 - 12;
+  const at = (u, o) => ({ transform: `translate(${(x + (to - x) * u).toFixed(1)}px,${(y + drift * u).toFixed(1)}px) rotate(${(turn * u).toFixed(1)}deg)`, opacity: o });
+  g.getAnimations().forEach(a => a.cancel()); $('#away').replaceChildren(g);
+  g.animate([{ ...at(0, 1), easing: 'cubic-bezier(.3,0,.75,.45)' }, { ...at(.3, 1), offset: .4, easing: 'linear' }, { ...at(.86, 1), offset: .88, easing: 'linear' }, at(1, 0)], { duration: AWAY, fill: 'forwards' }).onfinish = () => g.remove();
+  stage.classList.add('parting'); clearTimeout(parting); parting = setTimeout(parted, PART); stay = PART;
+  return true;
 }
 // Scatter, then sort. The first time a roll is seen the dice lie where they fell: anywhere on their patch of table, at odd angles, in no order,
 // never touching and never outside the picture. About half a second later they are straightened into their sorted places (the same dice all along:
@@ -217,10 +233,14 @@ function drawCup() {
   const was = posed; stage.classList.toggle('shaking', shaking); stage.classList.toggle('idle', p === 'ready' && !shaking && !out);
   $('#cup').classList.toggle('reveal', Table.on && ['open', 'pick'].includes(Table.t.phase));
   const dice = p === 'ready' ? '' : cup.dice.map(d => `<g transform="translate(${d.x} ${d.y})"><g class="tum" transform="rotate(${d.r})"><image class="die" href="${Looks.die(Table.me.bones, d.f, d.v)}" x="${-DIE / 2}" y="${-DIE / 2}" width="${DIE}" height="${DIE}"/></g></g>`).join('');
+  const mine = Table.on ? Table.t.room + ' ' + Table.t.game : '';
+  if (parting && (dice || shaking)) { parted(); if (lifting && lifting.currentTime < PART) lifting.currentTime = PART; } // rolling again already: the cup doesn't wait
   if (dice !== drawnDice) { // only ever rewritten when the dice change, so a redraw can't set them moving again
     clearTimeout(sweep); drawnDice = dice;
-    if (!dice && was !== 'down' && was && !still()) sweep = setTimeout(() => { if (!drawnDice) $('#dice').innerHTML = ''; }, 200); // the cup comes down over them first
+    const lost = !dice && was === 'open' && !still() && tab === 'cup' && drawnFor === mine && $('#dice').children.length === cup.n + 1 && leave(); // one die fewer than lay here: it leaves before the cup comes down
+    if (!dice && was !== 'down' && was && !still()) sweep = setTimeout(() => { if (!drawnDice) $('#dice').innerHTML = ''; }, 200 + (lost ? PART : 0)); // the cup comes down over them first
     else $('#dice').innerHTML = dice;
+    drawnFor = mine;
   }
   pose();
   $('#dice').setAttribute('aria-label', p === 'open' || peeking ? cup.dice.map(d => d.f).join(', ') : '');
