@@ -1,6 +1,6 @@
 // Keeps the whole app on the phone so it works with no signal.
 // Every release: raise the build number (it must never repeat) and the version people see after -v (2.3, 2.4 … 2.9, then 3.0).
-const VERSION = 'perudo-38-v3.8';
+const VERSION = 'perudo-39-v3.9';
 const dice = []; for (let f = 1; f <= 6; f++) for (let i = 0; i < 4; i++) dice.push(`art/d${f}${i}.webp`);
 const tables = ['felt', 'marble', 'pub', 'beach', 'saloon', 'cantina', 'teahouse', 'neon'];
 const looks = ['black', 'oxblood', 'copper', 'wood', 'rawhide', 'clay', 'jade', 'steel'].map(c => `art/cup-${c}.webp`).concat(tables.map(t => `art/table-${t}.webp`), ['rosewood', ...tables].map(t => `art/mini-${t}.webp`));

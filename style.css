@@ -358,5 +358,8 @@ h1{white-space:nowrap}
 /* Behind the clock iOS still shows only the page's own background, never anything placed on it, so the page background carries the
    table picture too (darkened like the picture's edge). */
 html{background:linear-gradient(var(--edge),var(--edge)),var(--wood) center/cover,var(--base)}
+/* That did not take on a real iPhone: the band behind the clock stayed one flat colour. So the screen joins it instead: installed on a
+   home screen, the top of the table fades up into the page's base colour, which the band and the phone's bar colour also use. */
+@media(display-mode:standalone){body::after{content:"";position:fixed;z-index:0;top:-70px;left:0;right:0;height:calc(var(--st) + 104px);background:linear-gradient(var(--base) 70px,rgba(0,0,0,0));pointer-events:none}}
 nav::after,#more::after{content:"";position:absolute;left:0;right:0;top:100%;height:70px;background:var(--bar);pointer-events:none}
 .dfaces button:only-child{flex:0 0 64px;margin:0 auto}

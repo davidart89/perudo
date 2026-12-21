@@ -286,8 +286,9 @@ function photoSrc() {
   return photoUrl;
 }
 function drawPhoto() { photoSrc();
-  const r = document.documentElement; if (!photoOn) { delete r.dataset.photo; return r.style.removeProperty('--wood'); } if (r.dataset.photo) return;
-  r.dataset.photo = 1; r.style.setProperty('--wood', `url(${photoUrl})`);
+  const r = document.documentElement; if (!photoOn) { delete r.dataset.photo; r.style.removeProperty('--wood'); } else if (!r.dataset.photo) { r.dataset.photo = 1; r.style.setProperty('--wood', `url(${photoUrl})`); }
+  /* the phone's own bars take the table's base colour, which the top of the screen fades into */
+  const m = document.querySelector('meta[name=theme-color]'), c = getComputedStyle(r).getPropertyValue('--base').trim(); if (m && c) m.content = c;
 }
 const usePhoto = on => { photoOn = on && !!photo; store.set('photoOn', photoOn); drawPhoto(); };
 function choosePhoto() {
