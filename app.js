@@ -36,7 +36,7 @@ function roll() {
   const faces = Array.from({ length: cup.n }, () => 1 + rand(6)).sort((a, b) => a - b);
   const scatter = tight => faces.map((f, i) => { const [x, y] = SLOTS[cup.n][i], j = tight ? 1 : 13; return { f, y: y + rand(j) - (j >> 1), x: x + rand(j) - (j >> 1), v: tight ? 3 : rand(4), r: rand(17) - 8 }; });
   let tries = 0; do cup.dice = scatter(tries >= 60); while (touching(cup.dice) && tries++ < 60); // scattered, but no two dice ever touch
-  cup.phase = 'hidden'; line = ''; if (Table.on) { cup.rid = Table.t.rid; Table.rolled(cup.rid); } save();
+  cup.phase = 'hidden'; delete cup.seen; line = ''; if (Table.on) { cup.rid = Table.t.rid; Table.rolled(cup.rid); } save();
 }
 async function arm() {
   Sound.init(); wake();
@@ -109,6 +109,7 @@ function move(from, to) {
   const moving = lifting && lifting.playState === 'running', start = moving ? getComputedStyle(lift).transform : at(POSE[from]), end = at(POSE[to]);
   if (lifting) lifting.cancel(); if (squash) { squash.cancel(); squash = null; }
   if (still()) { // no travel: one fades out, the other fades in
+    if (to !== 'down') strewn();
     lifting = lift.animate([{ transform: start, opacity: 1 }, { transform: start, opacity: 0, offset: .49 }, { transform: end, opacity: 0, offset: .5 }, { transform: end, opacity: 1 }], 150);
     return;
   }
@@ -124,9 +125,10 @@ function move(from, to) {
     } else f.push({ transform: end });
     lifting = lift.animate(f, A + T);
     if (A) press([[0, 1, 1], [.3, 1.02, .968], [.62, .988, 1.02], [1, 1, 1]], 270);
-    if (A) tumble(rise);
+    if (A) { const lay = strewn(); tumble(rise, lay); if (lay) tidy(lay, 1150); } // seen for the first time on the call: they land scattered, and are straightened once they lie still
   } else if (to === 'peek') {
     lifting = lift.animate([{ transform: start, easing: 'cubic-bezier(.3,.45,.35,1)' }, { transform: at([25, -263, -6.8]), offset: .62, easing: 'ease-in-out' }, { transform: end }], 240);
+    const lay = from === 'down' ? strewn() : null; if (lay) tidy(lay, 520);
     if (from === 'down' && settled !== drawnDice) { // the first look after a roll: the dice are still rocking
       settled = drawnDice;
       [...document.querySelectorAll('#dice .tum')].forEach((g, i) => { const d = cup.dice[i]; if (!d) return; const w = (i % 2 ? 1 : -1) * (2.2 + Math.random() * 1.6), k = a => `translate(0,${a < 0 ? -1.2 : 0}px) rotate(${d.r + a}deg)`; g.animate([{ transform: k(w), easing: 'ease-in-out' }, { transform: k(-w * .55), easing: 'ease-in-out' }, { transform: k(w * .22), easing: 'ease-in-out' }, { transform: k(0) }], { duration: 300 + i * 12, delay: 40 + i * 22, fill: 'backwards' }); });
@@ -137,18 +139,50 @@ function move(from, to) {
     press([[0, 1, 1], [.28, 1.02, .97], [.62, .996, 1.007], [1, 1, 1]], 190, ms - 10);
   }
 }
+// Scatter, then sort. The first time a roll is seen the dice lie where they fell: anywhere on their patch of table, at odd angles, in no order,
+// never touching and never outside the picture. About half a second later they are straightened into their sorted places (the same dice all along:
+// only where they lie changes). Once per roll (`cup.seen`); every later look finds them tidy. Reduce Motion: tidy from the start.
+const LOOSE = { 4: [[[84, 300], [180, 288], [276, 300], [180, 384]], [[180, 274], [84, 362], [180, 374], [276, 362]]], 5: [[[130, 278], [230, 276], [84, 374], [180, 380], [276, 374]]] }; // other ways four or five dice fall when there is no room to throw them anywhere
+const GLIDE = 380, STEP = 35; // ms each die takes to its place, and between one die setting off and the next
+const corners = (p, v) => { const [w, h] = BODY[v], a = p.r * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => [p.x + x * c - y * s, p.y + x * s + y * c]); };
+const apart = (A, B, gap) => [A, B].some(P => P.some((q, k) => { const r = P[(k + 1) % 4], nx = r[1] - q[1], ny = q[0] - r[0], L = Math.hypot(nx, ny), on = Q => Q.map(v => (v[0] * nx + v[1] * ny) / L), a = on(A), b = on(B); return Math.min(...a) > Math.max(...b) + gap || Math.min(...b) > Math.max(...a) + gap; })); // two turned dice with clear table between them
+function strew() {
+  const ds = cup.dice, n = ds.length, top = Math.min(...ds.map(d => d.y)) - 58, low = Math.max(...ds.map(d => d.y)), R = (a, b) => a + Math.random() * (b - a); // no higher than the tidy dice reach: the chat lines keep clear of that
+  for (let t = 0; t < 200; t++) {
+    const k = 1 - t / 200, free = n < 4 && t < 110, slots = pick([SLOTS[n], ...(LOOSE[n] || [])]), order = slots.map((s, i) => i).sort(() => Math.random() - .5);
+    if (!free && n > 1 && slots === SLOTS[n] && order.filter((s, i) => s === i).length > n - 3) continue; // in the tidy rows at least three dice lie out of place
+    const lay = ds.map((d, i) => { const r = d.r + (Math.random() < .5 ? -1 : 1) * R(7, 9 + 15 * k); if (free) return { x: R(52, 308), y: R(top + 58, Math.max(low, 372) + 10), r }; const [x, y] = slots[order[i]], j = 5 + 21 * k; return { x: x + R(-j, j), y: y + R(-j, j), r }; });
+    const cs = lay.map((p, i) => corners(p, ds[i].v));
+    if (cs.some(c => c.some(([x, y]) => x < 6 || x > 354 || y < top || y > 437))) continue;
+    if (cs.some((a, i) => cs.some((b, j) => j > i && !apart(a, b, 5)))) continue;
+    if (n === 1 && Math.abs(lay[0].x - ds[0].x) < 40) continue; // a single die should visibly lie somewhere else
+    return lay;
+  }
+  return null;
+}
+function strewn() { // where the dice lie on first sight, or null when they have been seen (or can't be scattered)
+  if (cup.seen || !cup.dice.length) return null; cup.seen = 1; save();
+  if (still() || document.querySelectorAll('#dice .tum').length !== cup.dice.length) return null;
+  try { return strew(); } catch (e) { return null; }
+}
+function tidy(lay, hold) {
+  [...document.querySelectorAll('#dice .tum')].forEach((el, i) => {
+    const d = cup.dice[i], p = lay[i], g = el.parentNode, wait = hold + i * STEP, T = wait + GLIDE, from = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) rotate(${(p.r - d.r).toFixed(1)}deg)`; if (!g.animate) return;
+    g.animate([{ transform: from }, { transform: from, offset: wait / T, easing: 'cubic-bezier(.5,0,.2,1)' }, { transform: `translate(${d.x}px,${d.y}px) rotate(0deg)` }], { duration: T, fill: 'backwards' });
+  });
+}
 // The dice come out from under the cup: each drops, knocks the table twice and settles, turning and skidding less each time.
-function tumble(rise) {
+function tumble(rise, lay) {
   const els = [...document.querySelectorAll('#dice .tum')], shown = [], run = ++flips, style = Table.me.bones;
   if (els.length !== cup.dice.length) return;
-  const order = els.map((g, i) => i).sort((a, b) => cup.dice[b].y - cup.dice[a].y || a - b); // the nearest dice are out from under the rim first
+  const where = i => lay ? lay[i] : cup.dice[i], order = els.map((g, i) => i).sort((a, b) => where(b).y - where(a).y || a - b); // the nearest dice are out from under the rim first
   const clear = y => { for (let k = 1; k < rise.length; k++) if (rise[k][1] <= y) { const [t0, y0] = rise[k - 1], [t1, y1] = rise[k]; return t0 + (t1 - t0) * (y - y0) / (y1 - y0); } return 0; }; // when the rim of the cup has risen this far
   els.forEach((g, i) => {
     const d = cup.dice[i], img = g.firstChild; if (!g.animate) return;
     // each die lets go while the cup still hides it, and lands on its click: a longer fall starts higher, a short one is thrown down
-    const land = KNOCK + order.indexOf(i) * GAP, wait = Math.max(land - 230, Math.min(land - 110, clear(d.y - 34 + 44 - 425) - 10)), t1 = land - wait, own = G / 2 * t1 * t1 / 1e6, high = Math.min(46, Math.max(own, 31 + Math.random() * 7)), p = Math.min(1, own / high);
+    const land = KNOCK + order.indexOf(i) * GAP, wait = Math.max(land - 230, Math.min(land - 110, clear(where(i).y - 34 + 44 - 425) - 10)), t1 = land - wait, own = G / 2 * t1 * t1 / 1e6, high = Math.min(46, Math.max(own, 31 + Math.random() * 7)), p = Math.min(1, own / high);
     const FALL = `cubic-bezier(.333,${((1 - p) / 3).toFixed(3)},.667,${(1 - (1 + p) / 3).toFixed(3)})`;
-    const turn = (Math.random() < .5 ? -1 : 1) * (14 + Math.random() * 8), slide = Math.max(-7, Math.min(7, (180 - d.x) * .06)) + Math.random() * 2 - 1, k = .94 + Math.random() * .13, h1 = 13.5 + Math.random() * 2, h2 = 3.6 + Math.random();
+    const turn = (Math.random() < .5 ? -1 : 1) * (14 + Math.random() * 8), slide = Math.max(-7, Math.min(7, (180 - where(i).x) * .06)) + Math.random() * 2 - 1, k = .94 + Math.random() * .13, h1 = 13.5 + Math.random() * 2, h2 = 3.6 + Math.random();
     const key = (x, y, r, sx, sy) => `translate(${x.toFixed(2)}px,${(y + (1 - sy) * 40).toFixed(2)}px) scale(${sx},${sy}) rotate(${(d.r + r).toFixed(2)}deg)`; // squashed against the table, not about its middle
     const a = 22 * k, b = 112 * k, c = 20 * k, e = 62 * k, T = t1 + a + 2 * b + c + 2 * e + 46 * k;
     let t = 0; const f = [], add = (ms, tf, easing) => { t += ms; f.push({ offset: Math.min(1, t / T), transform: tf, easing: easing || 'linear' }); };
