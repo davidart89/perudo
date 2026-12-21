@@ -67,7 +67,7 @@ function onMotion(e) {
 function startShake() { shaking = true; began = performance.now(); clearTimeout(settle); settle = setTimeout(endShake, 700); swing(1, true); drawCup(); }
 function endShake() {
   if (!shaking) return; shaking = false; hits = 0; if (!canRoll()) return drawCup(); roll(); Sound.slam(cup.n); buzz([80, 45, 30, 35, 18]); drawCup();
-  stage.classList.add('landed'); clearTimeout(landing); landing = setTimeout(() => stage.classList.remove('landed'), 460); thump();
+  stage.classList.add('landed'); clearTimeout(landing); landing = setTimeout(() => stage.classList.remove('landed'), 540); thump();
 }
 function rollForMe() {
   if (shaking || !canRoll()) return;
@@ -101,7 +101,7 @@ let posed = null, sweep = 0, landing = 0, amp = 1, lifting = null, squash = null
 function swing(a, now) { amp = now ? a : amp * .55 + a * .45; stage.style.setProperty('--amp', amp.toFixed(2)); } // how hard the cup is being shaken
 function thump() { // the table takes the slam: a jolt down and a small bounce back, harder after a harder shake
   const a = Math.max(.7, Math.min(1.3, amp)), y = n => `translateY(${(n * a).toFixed(1)}px)`; if (still() || !document.body.animate) return;
-  document.body.animate([{ transform: 'none' }, { transform: y(3.6), offset: .22 }, { transform: y(-1.6), offset: .55 }, { transform: y(.6), offset: .8 }, { transform: 'none' }], { duration: 260, delay: 50, easing: 'ease-out' });
+  document.body.animate([{ transform: 'none' }, { transform: y(6.5), offset: .22 }, { transform: y(-2.6), offset: .55 }, { transform: y(1), offset: .8 }, { transform: 'none' }], { duration: 280, delay: 88, easing: 'ease-out' });
 }
 function press(frames, ms, delay) { if (squash) squash.cancel(); squash = jig.animate(frames.map(([o, x, y]) => ({ offset: o, transform: sq(x, y), transformOrigin: '180px 432px' })), { duration: ms, delay: delay || 0, easing: 'ease-out' }); }
 function pose() {
@@ -248,7 +248,7 @@ function drawCup() {
   pose();
   $('#dice').setAttribute('aria-label', p === 'open' || peeking ? cup.dice.map(d => d.f).join(', ') : '');
   $('#cupimg').setAttribute('aria-label', 'Dice cup');
-  if (Table.on) return drawTableCup();
+  if (Table.on) return drawTableCup(); drawBoard(null);
   let say, b;
   const steps = `<div class="row"><span class="lbl">Your dice</span><div class="step"><button data-a="less" aria-label="One fewer die" ${cup.n <= 1 ? 'disabled' : ''}>−</button><b>${cup.n}</b><button data-a="more" aria-label="One more die" ${cup.n >= 5 ? 'disabled' : ''}>+</button></div>${cup.n < 5 ? '<button class="btn" data-a="fresh" style="flex:none">New game</button>' : ''}</div>`;
   if (out) { say = 'You’re out.<small>You’re now in charge of drinks and loud opinions.</small>'; b = '<button class="btn main" data-a="fresh">New game, five dice</button><button class="btn" data-a="oops">I’m not out, give me one back</button>'; }
@@ -540,6 +540,55 @@ setInterval(() => {
 }, 500);
 // Dudo! Every phone stops on this screen; the only way on is to see the dice.
 let viewed = Table.on && Table.t.phase === 'open' ? Table.t.rid : '', callTimer = 0, lastHand = null;
+// ---- The counted reveal (4.0). Once the cups are up and the app knows the bid, the dice that count for it light up one by one, seat by seat,
+// and a number climbs towards the bid; then the verdict, the strip and the sum appear as before. Each phone runs this by itself from the dice it
+// was shown: nothing is sent, and the holds before the next round run as they always did (holdUp). The count is paced to end TAIL ms before this
+// phone's hold does, so the verdict is always seen; with no time for that (or with Reduce Motion) the end state is shown at once.
+const LEAD = 700, EACH = 250, CAP = 3000, BEAT = 350, TAIL = 1200; // ms: dice land and the board arrives; one die; the whole count at most; the last number stands; verdict in view before the hold ends
+let tl = { rid: viewed, n: 0, seq: [], done: true, late: 0, timer: 0 }; // a reveal already up when the app opens isn't counted again
+const counting = () => Table.on && Table.t.phase === 'open' && tl.rid === Table.t.rid && !tl.done, tallyDone = () => Table.on && tl.rid === Table.t.rid && tl.done;
+// The dice that count for the bid, in seat order. Rules.count decides each die, so palifico and every table rule are the same here as in the verdict.
+const matches = (all, l, pal) => { const out = []; Table.t.players.forEach(p => (all[p.id] || []).forEach((f, k) => { if (Rules.count([f], l.f, pal)) out.push({ id: p.id, k, wild: f !== l.f }); })); return out; };
+// How long this reveal stays up on this phone: the hold, or 6 s when a bot starts the next round while a person is still in.
+const stayMs = (g, h, v) => botOf(Table.t.players[v.next].id) && Table.t.players.some((p, k) => g.left[k] && !botOf(p.id)) ? Math.max(h.ms, 6000) : h.ms;
+function tally(g, v, h) { // on every draw of an open table: starts the count once per call, and says where it stands
+  const t = Table.t; if (!v || !h.full || viewed !== t.rid) return null;
+  if (tl.rid !== t.rid) {
+    clearTimeout(tl.timer); const seq = matches(shown(), lastBid(), g.palifico), room = up.full + stayMs(g, h, v) - Date.now() - LEAD - TAIL;
+    tl = { rid: t.rid, n: 0, seq, done: still() || seq.length !== v.n || room < 600, late: 0, timer: 0, step: Math.max(40, Math.min(EACH, Math.min(CAP, room) / Math.max(1, seq.length))) };
+    if (!tl.done) tl.timer = setTimeout(tallyTick, LEAD + (seq.length ? 0 : BEAT)); // no dice to count: the 0 stands a little longer
+  }
+  return tl;
+}
+function tallyTick() {
+  if (!counting()) return; if (tab !== 'cup' || tl.n >= tl.seq.length) return tallyEnd();
+  const d = tl.seq[tl.n++], l = lastBid(); Sound.tick(tl.n, d.wild, !!l && tl.n === l.q);
+  tl.timer = setTimeout(tallyTick, tl.n < tl.seq.length ? tl.step : BEAT); drawCup();
+}
+function tallyEnd() { // the count is over, or a tap skipped it: the verdict lands
+  if (!counting()) return; clearTimeout(tl.timer); tl.done = true; tl.n = tl.seq.length; tl.late = Math.max(1, Date.now() - up.full);
+  const b = $('#buttons'); b.classList.add('verd'); setTimeout(() => b.classList.remove('verd'), 700); if (tab === 'cup') drawCup();
+}
+// The count itself: the number so far beside the bid it has to reach.
+function tallyBox(cn, l) {
+  const cz = Table.czCall, met = cz ? cn.n === l.q : cn.n >= l.q, d = cn.n ? cn.seq[cn.n - 1] : null;
+  return `<div class="tcount${met ? ' met' : ''}${cz && cn.n > l.q ? ' over' : ''}" aria-label="${cn.n} counted so far. The bid is ${Rules.say(l.q, l.f)}"><div class="tn${d && d.wild ? ' w' : ''}"><b>${cn.n}</b><small>${d && d.wild ? 'wild one' : 'counted'}</small></div><div class="tg">${pluralDie(l.q, l.f)}<small>the bid</small></div><i class="tbar"><i style="transform:scaleX(${Math.min(1, cn.n / l.q).toFixed(3)})"></i></i></div>`;
+}
+// Everyone's dice, on the Play tab while a call is counted and until the next round: the dice that count are lit, the rest stay dim.
+function drawBoard(cn) {
+  const el = $('#board'); stage.classList.toggle('tallied', !!cn);
+  if (!cn) { if (!el.hidden) { el.hidden = true; el.innerHTML = ''; el.dataset.k = ''; stage.classList.remove('fresh'); } return; }
+  const t = Table.t, all = shown(), l = lastBid(), pal = tableGame().palifico, P = t.players.filter(p => all[p.id]), key = t.rid + JSON.stringify(P.map(p => all[p.id]));
+  if (el.dataset.k !== key) { // built once a reveal, so the dice are never drawn again mid-count
+    el.dataset.k = key; const fresh = !cn.done && !cn.n; el.className = (P.length > 3 ? 'two' : 'one') + (fresh ? ' fresh' : ''); stage.classList.toggle('fresh', fresh); /* fresh: the cup has only just lifted, so the big dice are seen landing first */
+    el.innerHTML = P.map(p => { const me = p.id === Table.me.id, n = me ? Table.me : Table.note(p.id) || {}; return `<div class="seat" aria-label="${esc(p.name)}: ${all[p.id].join(', ')}"><span>${me ? 'You' : esc(p.name)}</span><div class="bds">${all[p.id].map(f => `<i class="bd${Rules.count([f], l.f, pal) ? f !== l.f ? ' m w' : ' m' : ''}"><img src="${Looks.die(n.bones, f, 3)}" alt=""></i>`).join('')}</div></div>`; }).join('');
+    el.hidden = false;
+  }
+  if (cn.n || cn.done) { el.classList.remove('fresh'); stage.classList.remove('fresh'); }
+  el.querySelectorAll('.m').forEach((x, j) => { x.classList.toggle('lit', cn.done || j < cn.n); x.classList.toggle('hop', !cn.done && j === cn.n - 1); });
+}
+// A tap anywhere on the reveal while it counts only skips to the end: nothing under the finger is pressed.
+$('#cup').addEventListener('click', e => { if (!counting() || e.target.closest('.float,#coach,#ruleschip')) return; e.stopPropagation(); e.preventDefault(); Sound.init(); tallyEnd(); }, true);
 function drawCall() {
   const el = $('#call'), t = Table.on ? Table.t : null;
   if (!t || t.phase !== 'open' || viewed === t.rid) { el.hidden = true; clearTimeout(callTimer); callTimer = 0; return; }
@@ -624,20 +673,20 @@ function stuckOn(g) { // everyone is waiting for a phone that has gone: offer a 
   return p && p.id !== Table.me.id ? `<button class="link" data-a="skip" data-id="${esc(p.id)}">Play on without ${esc(p.name)}</button>` : '';
 }
 function drawTableCup() {
-  const t = Table.t, g = tableGame(), i = seatNo(), P = t.players, off = Table.up ? '' : '<small>Connecting…</small>'; let say = '', b = '';
+  const t = Table.t, g = tableGame(), i = seatNo(), P = t.players, off = Table.up ? '' : '<small>Connecting…</small>'; let say = '', b = '', cn = null;
   const name = k => esc(P[k].name), big = (a, l, c) => `<button class="btn ${c || ''}" data-a="${a}">${l}</button>`;
   if (t.phase === 'lobby') {
     const h = Table.here(); say = `<span class="code" aria-label="Table code ${Table.code}">${Table.code}</span><small>${h.length > 1 ? 'At the table: ' + esc(list(h.map(p => p.name))) : 'Tell everyone the code. They tap Play online to join.'}</small>` + off;
     b = tapSwitch(true) + rulesRow('Change') + `<div class="row">${botsB()}${h.length > 1 ? `<button class="btn main" data-a="deal">Start with ${Math.min(8, h.length)} players</button>` : '<button class="btn main" data-a="invite">Invite friends</button>'}</div>`;
-  } else if (g.winner != null) { const H = lastHand && lastHand.n === t.n - 1 ? lastHand : null; say = `${name(g.winner)} wins!<small>${H ? 'The last round. ' + H.text : esc(quip)}</small>`;
+  } else if (g.winner != null) { const H = lastHand && lastHand.n === t.n - 1 ? lastHand : null; say = `${P[g.winner].name.trim().toLowerCase() === 'dart' ? `<span class="holy"><i></i>${svg('crown', 'king')}</span>` : ''}${name(g.winner)} wins!<small>${H ? 'The last round. ' + H.text : esc(quip)}</small>`;
     b = backTo('standings', 'Table') + (H ? `<div class="hand">${H.rows.map(([n, d]) => `<p><span>${esc(n)}</span><span class="pips">${d.map(f => `<i class="f ${f === 1 ? 'ace' : ''}">${f}</i>`).join('')}</span></p>`).join('')}</div>` : '') + (Table.local ? big('deal', 'Play again', 'main') : `<div class="row">${botsB()}${big('deal', 'Play again', 'main')}</div>`) + undoB(); }
   else if (t.phase === 'open' || t.phase === 'pick') {
     const all = shown(), miss = P.filter((p, k) => g.left[k] && !all[p.id]).map(p => p.name), c = [0, 0, 0, 0, 0, 0, 0]; Object.values(all).flat().forEach(f => c[f]++);
     const by = P.find(p => p.id === t.by);
-    say = t.phase === 'pick' ? 'Who lost the die?' : `${by ? esc(by.name) + (Table.czCall ? ' called Calza' : ' called Dudo') : Table.czCall ? 'Calza!' : 'Dudo!'}<small>${miss.length ? 'Waiting for dice from ' + esc(list(miss)) : verdict(g) ? `${name(lastBid().i)} bid ${sumUp(c, lastBid(), g.palifico).text}` : g.palifico ? 'Palifico, so ones aren’t wild.' : 'Ones are wild: add them to any face.'}</small>`;
-    const h = holdUp(), v = verdict(g), l = t.tap ? lastBid() : null, grid = t.phase === 'pick' || (h.any && !v);
+    const h = holdUp(), v = verdict(g), l = t.tap ? lastBid() : null, grid = t.phase === 'pick' || (h.any && !v); if (t.phase === 'open') cn = tally(g, v, h); const busy = !!cn && !cn.done; // busy: the dice are still being counted, so the sum and the verdict wait
+    say = t.phase === 'pick' ? 'Who lost the die?' : `${by ? esc(by.name) + (Table.czCall ? ' called Calza' : ' called Dudo') : Table.czCall ? 'Calza!' : 'Dudo!'}<small>${miss.length ? 'Waiting for dice from ' + esc(list(miss)) : busy ? `${name(l.i)} bid ${Rules.say(l.q, l.f)}. ${l.f === 1 ? 'Ones only count as ones here.' : g.palifico ? 'Palifico, so ones don’t count.' : 'Ones are wild.'}` : verdict(g) ? `${name(lastBid().i)} bid ${sumUp(c, lastBid(), g.palifico).text}` : g.palifico ? 'Palifico, so ones aren’t wild.' : 'Ones are wild: add them to any face.'}</small>`;
     keepHand();
-    b = (t.phase === 'open' ? `<div class="totals">${[1, 2, 3, 4, 5, 6].map(f => `<div class="${l && l.f === f ? 'on' : ''} ${f === 1 ? 'wild' + (g.palifico ? ' off' : '') : ''}" aria-label="${Rules.say(c[f], f)}${f === 1 ? (g.palifico ? ', not wild this round' : ', wild') : ''}"><b>${c[f]}</b><img src="${myDie(f)}" alt="">${f === 1 ? `<i>${g.palifico ? 'not wild' : 'wild'}</i>` : ''}</div>`).join('')}</div>` + (v ? `<p class="ask big">${v.exact ? `Exactly right${v.full ? '. ' : ': '}${v.gain === i ? (v.full ? 'You already have five dice' : 'you take a die back') : name(v.gain) + (v.full ? ' already has five dice' : ' takes a die back')}` : (v.cz ? 'Not exact: ' : '') + (v.loser === i ? (v.cz ? 'you lose a die' : 'You lose a die') : name(v.loser) + ' loses a die')}</p>` : grid ? '<p class="ask">Tap whoever lost a die</p>' : '') : '') +
+    b = busy ? tallyBox(cn, l) + '<div class="row"><button class="btn" data-a="faces">Everyone’s dice</button><p class="wait">Counting…</p></div>' : (t.phase === 'open' ? `<div class="totals">${[1, 2, 3, 4, 5, 6].map(f => `<div class="${l && l.f === f ? 'on' : ''} ${f === 1 ? 'wild' + (g.palifico || l && l.f === 1 ? ' off' : '') : ''}" aria-label="${Rules.say(c[f], f)}${f === 1 ? (g.palifico ? ', not wild this round' : l && l.f === 1 ? '' : ', wild') : ''}"><b>${c[f]}</b><img src="${myDie(f)}" alt="">${f === 1 ? `<i>${g.palifico ? 'not wild' : l && l.f === 1 ? '' : 'wild'}</i>` : ''}</div>`).join('')}</div>` + (v ? `<p class="ask big">${v.exact ? `Exactly right${v.full ? '. ' : ': '}${v.gain === i ? (v.full ? 'You already have five dice' : 'you take a die back') : name(v.gain) + (v.full ? ' already has five dice' : ' takes a die back')}` : (v.cz ? 'Not exact: ' : '') + (v.loser === i ? (v.cz ? 'you lose a die' : 'You lose a die') : name(v.loser) + ' loses a die')}</p>` : grid ? '<p class="ask">Tap whoever lost a die</p>' : '') : '') +
       (!grid ? openButtons(g, i, h, v) : (Table.czCall && by ? `<button class="btn" style="width:100%;margin-bottom:8px" data-a="gain" data-i="${P.indexOf(by)}" data-rid="${t.rid}">Exactly right: ${esc(by.name)} takes a die back</button>` : '') + `<div class="who ${P.length > 4 || P.length === 3 ? 'many' : ''}">${P.map((p, k) => g.left[k] ? `<button class="btn" data-a="lose" data-i="${k}" data-rid="${t.rid}">${esc(p.name)}</button>` : '').join('')}</div>`);
   } else if (Table.local && i >= 0 && !g.left[i]) { say = (bidLine(g) || 'You’re out.') + `<small>${lastBid() ? `${name(lastBid().i)}’s bid. ${name(turn(g))} is next.` : 'Watch them finish, or start a new game.'}</small>`; b = big('deal', 'New game', 'main'); }
   else if (i < 0) { const late = t.phase === 'roll' && !t.ev.length && !t.bids.length && P.length < 8; say = (bidLine(g) || (late ? 'They’ve just started' : 'Game in progress')) + `<small>${late ? 'You can still get in.' : 'You’re in the next one. Follow along on the Table tab.'}</small>` + off; if (late) b = big('dealin', 'Deal me in', 'main'); }
@@ -659,7 +708,7 @@ function drawTableCup() {
   // only touch the page when something changed, so a tap is never lost to a redraw
   if (drawn.say !== say || !$('#say').innerHTML) $('#say').innerHTML = say;
   if (drawn.b !== b || !$('#buttons').innerHTML) { $('#buttons').innerHTML = b; const pk = $('#peek'); if (pk) holdToPeek(pk); feel($('#buttons .call')); }
-  drawn = { say, b }; placePops();
+  drawBoard(cn); drawn = { say, b }; placePops();
 }
 let drawn = {};
 const noPal = g => g.skip ? 'No palifico: only two players left' : g.again ? 'No palifico: only once per player' : ''; // why a player on one die gets no palifico round
@@ -679,8 +728,9 @@ function openButtons(g, i, h, v) {
   else if (v) {
     const over = g.left[v.loser] === 1 && g.left.filter(n => n).length === 2, go = over ? 'Finish' : 'Next round';
     // a bot starts the next round by itself, 6 s after the dice are shown while a person is still in: the bar counts that down too
-    const bot = !!botOf(t.players[v.next].id), ms = bot && t.players.some((p, k) => g.left[k] && !botOf(p.id)) ? Math.max(h.ms, 6000) : h.ms;
-    main = v.next !== i && !h.any && !Table.local ? `<p class="wait${bot ? ' auto' : ''}" style="--ms:${ms}ms">Waiting for ${esc(t.players[v.next].name)}</p>` : `<button class="btn main ${coachWait() ? '' : 'auto'}" style="--ms:${ms}ms" data-a="${v.exact ? 'gain' : 'lose'}" data-i="${v.exact ? v.gain : v.loser}" data-rid="${t.rid}">${go}</button>`;
+    const bot = !!botOf(t.players[v.next].id), ms = stayMs(g, h, v);
+    const late = tl.rid === t.rid && tl.late ? `;--late:-${Math.min(tl.late, ms)}ms` : ''; // the bar started when the dice were shown, not when the count ended
+    main = v.next !== i && !h.any && !Table.local ? `<p class="wait${bot ? ' auto' : ''}" style="--ms:${ms}ms${late}">Waiting for ${esc(t.players[v.next].name)}</p>` : `<button class="btn main ${coachWait() ? '' : 'auto'}" style="--ms:${ms}ms${late}" data-a="${v.exact ? 'gain' : 'lose'}" data-i="${v.exact ? v.gain : v.loser}" data-rid="${t.rid}">${go}</button>`;
   } else main = i < 0 || !g.left[i] ? wait('Waiting for the loser') : `<button class="btn main" data-a="lose" data-i="${i}" data-rid="${t.rid}">I lost a die</button>`;
   return (v ? '' : '<p class="ask">Whoever lost taps to start the next round</p>') + `<div class="row">${faces}${main}</div>`;
 }
@@ -929,6 +979,7 @@ function placePops() {
   const box = $('#toasts'); box.classList.remove('top'); if (!box.firstChild) return; let lim = innerHeight;
   if (tab === 'cup' && Table.on && $('#call').hidden) {
     lim = $('#say').getBoundingClientRect().top;
+    const bd = $('#board'); if (!bd.hidden) lim = Math.min(lim, bd.getBoundingClientRect().top);
     if (cup.phase !== 'ready' && cup.dice.length) { const m = $('#table').getScreenCTM(); if (m) lim = Math.min(lim, m.f + m.d * (Math.min(...cup.dice.map(d => d.y)) - 58)); } // where the highest die begins, whether or not the cup is up
   }
   const over = () => box.getBoundingClientRect().bottom > lim - 4;

@@ -145,6 +145,7 @@ const Sound = (() => {
     call: safe(() => { duck(2.6); for (const [t, p] of [[0, 1], [.13, 1], [.3, .7]]) { knock(t, p, .9); thud(t, 130, 48, .35, .8); } [220, 329.6, 440].forEach((f, i) => note(f, .32 + i * .03, .45)); }),
     reveal: safe(n => { swish(0, .3, 300, 2200, .28); thud(.02, 95, 48, .5, .6); for (let i = 0; i < n; i++) play(clicks[i], .24 + i * .045, .6, .9 + i * .07, 6000, -.4 + i * .2); }), // one click as each die lands: keep in step with KNOCK and GAP in app.js
     tap: safe(() => knock(0, 1.5, .4)),
+    tick: safe((k, wild, met) => { play(clicks[wild ? 7 : 2], 0, .2, 1 + Math.min(k, 16) * .04, 5200); if (met) note(659.3, 0, .22); }), // one counted die in the reveal, quiet and a little higher each time; a soft note when the count reaches the bid
     lose: safe(() => { knock(0, 1.1, .5); knock(.13, .75, .6); }),
     gone: safe(() => { knock(0, 1, .5); knock(.16, .76, .55); knock(.34, .52, .6); thud(.34, 90, 36, .7, .5); }),
     pop: safe(() => { thud(0, 520, 760, .09, .22); thud(.07, 700, 980, .08, .16); }),

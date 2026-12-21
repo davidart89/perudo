@@ -78,6 +78,28 @@ nav [aria-current]{color:var(--bone);font-weight:600}
 .bids.last .sum{display:block;color:var(--bone);font-size:15px;margin:8px 0!important}.bids.last .hand{margin-top:6px}
 #say .inplay{display:block;font:600 12px/1.5 -apple-system,system-ui,sans-serif;font-style:normal;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);opacity:.8}
 .ask.big{font:700 22px/1.2 var(--serif);color:var(--bone);text-shadow:0 1px 6px #000}
+/* The counted reveal (4.0): everyone's dice over the table, the dice that count lit one by one, and a number climbing towards the bid */
+#stage{position:relative}#stage.tallied #dice{opacity:0;transition:opacity .2s}
+#board{position:absolute;left:0;right:0;bottom:0;z-index:1;display:grid;gap:5px 8px;padding:0 20px 2px;max-width:470px;margin:0 auto;pointer-events:none}#board[hidden]{display:none}#board.fresh{animation:boardin .25s ease-out .45s both}#stage.tallied.fresh #dice{animation:diceout .25s ease-in .45s both}@keyframes diceout{from{opacity:1}}
+#board.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.seat{background:var(--lac);border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);padding:4px 7px 6px;min-width:0}
+.seat span{display:block;font:600 12px/1.5 -apple-system,system-ui,Roboto,sans-serif;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bds{display:grid;grid-template-columns:repeat(5,minmax(0,34px));gap:3px;justify-content:start}
+#board.one .seat{display:flex;align-items:center;gap:8px;padding:5px 8px 5px 12px}#board.one .seat span{flex:1;font-size:14px}#board.one .bds{grid-template-columns:repeat(5,36px);flex:none}
+.bd{position:relative;aspect-ratio:1;border-radius:24%;opacity:.42;transition:opacity .12s}.bd img{position:absolute;left:-26%;top:-23%;width:152%;height:152%;max-width:none;pointer-events:none}
+.bd.lit{opacity:1;background:linear-gradient(#fbf3e2,#e2d0ae)}.bd.lit.w{background:#e0a04a2e;box-shadow:inset 0 0 0 1.5px #e0a04a}
+.bd.hop{animation:hop .26s cubic-bezier(.3,1.4,.5,1);z-index:1}@keyframes hop{0%{transform:none}40%{transform:translateY(-30%) scale(1.22)}100%{transform:none}}@keyframes boardin{from{opacity:0;transform:translateY(8px)}}
+.tcount{position:relative;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;align-items:center;height:121px;padding-bottom:5px;background:var(--lac);border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);text-align:center}
+.tcount small{display:block;font:600 12px/1.4 -apple-system,system-ui,Roboto,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.tn b{display:inline-block;vertical-align:top;font:700 68px/1 var(--serif);font-variant-numeric:lining-nums;text-shadow:0 2px 8px #000a;animation:tickup .16s ease-out}@keyframes tickup{from{transform:scale(1.25)}}
+.tn.w b,.tn.w small{color:#e0a04a}.tcount.met .tn b{color:#ffd98a}
+.tg{border-left:1px solid var(--line)}.tg .bidbig{font:700 36px/1 var(--serif);font-variant-numeric:lining-nums;height:68px}.tg .bidbig img{width:76px;height:76px;margin:-14px -14px}
+.tbar{position:absolute;left:0;right:0;bottom:0;height:5px;background:#f3e8d21f}.tbar i{display:block;height:100%;background:var(--dim);transform-origin:left;transition:transform .14s ease-out}.tcount.met .tbar i{background:#ffd98a}.tcount.over .tbar i{background:var(--red)}
+#buttons.verd .totals{animation:boardin .28s ease-out both}#buttons.verd .ask.big{animation:verdict .4s cubic-bezier(.2,1.5,.4,1) .08s both}@keyframes verdict{from{opacity:0;transform:scale(1.25)}}
+@media(max-height:700px){.seat{padding:2px 7px 4px}.seat span{font-size:11px;line-height:1.35}#board{gap:4px 8px}.bds{grid-template-columns:repeat(5,minmax(0,28px))}#board.one .bds{grid-template-columns:repeat(5,30px)}#board.one .seat{padding:3px 8px 3px 12px}.tcount{height:112px}.tn b{font-size:60px}}
+@media(max-width:360px){#board{padding:0 14px 2px}}
+@media(max-height:600px){#board{gap:1px 8px}.seat{padding:0 7px 2px;border-radius:10px}.seat span{line-height:1.1}#board.two .bds{grid-template-columns:repeat(5,minmax(0,24px));gap:5px}}
+@media(orientation:landscape) and (max-height:500px){#board{display:none}#stage.tallied #dice{opacity:1;animation:none}}
 .bidbig{font-size:38px;line-height:1;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:lining-nums}.bidbig em{font:400 22px/1 var(--serif);margin:0 2px 0 8px;color:var(--dim)}.bidbig img{width:92px;height:92px;margin:-20px -18px}
 .picker{display:flex;gap:8px}.picker .step button{width:38px}.dfaces{flex:1;display:flex;gap:2px;min-width:0}
 .dfaces button{flex:1 1 0;min-width:0;height:54px;border-radius:10px;overflow:hidden;position:relative;opacity:.72}.dfaces img{width:78px;height:78px;position:absolute;left:50%;top:50%;margin:-39px 0 0 -39px}
@@ -121,6 +143,7 @@ nav [aria-current]{color:var(--bone);font-weight:600}
 .switch:disabled i{opacity:.5}.rival:disabled{opacity:.3}
 html[data-photo] body::before{background:linear-gradient(#000000b3,#00000073 22%,#00000073 45%,#000000b8 68%,#000000d9),var(--wood) center/cover}
 .paltag{justify-self:center;margin-bottom:4px;padding:3px 11px;border-radius:10px;background:linear-gradient(#b3331f,#7a1c0b);color:#fff;font:600 13px/1.35 -apple-system,system-ui,Roboto,sans-serif;text-shadow:none;box-shadow:0 3px 10px #0007}
+.holy{display:block;position:relative;height:50px}.holy i{position:absolute;left:50%;top:0;width:58px;height:17px;margin-left:-29px;border:3px solid #f6dc8a;border-radius:50%;box-shadow:0 0 14px #f6dc8acc,inset 0 0 7px #f6dc8a88}.holy .king{width:36px;height:36px;margin:14px 0 0;vertical-align:0}
 .king{width:19px;height:19px;color:#e8b74e;vertical-align:-2px;margin-left:7px;flex:none}
 .past{padding:12px 14px}.past p{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:baseline;margin-top:0!important;padding:4px 0;font-size:13.5px;line-height:1.35}.past p+p{border-top:1px solid var(--line)}.past time{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}.past span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.past b{white-space:nowrap;max-width:32vw;overflow:hidden;text-overflow:ellipsis}.past .king{width:14px;height:14px;margin:0 4px 0 0}.past.gap{margin:12px 0 0}.past .link{min-height:40px}
 .btn.room{display:flex;align-items:center;gap:14px;text-align:left;color:var(--bone);min-width:0}.room b{font:700 26px/1 var(--serif);font-variant-numeric:lining-nums}.room span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}.room small{display:block;font-size:13px;font-weight:400;color:var(--dim)}.room .king{width:14px;height:14px;margin:0 4px 0 0}
@@ -172,7 +195,7 @@ html[data-photo] body::before{background:linear-gradient(#000000b3,#00000073 22%
 @media(max-height:700px){.pane.pick{display:block;overflow-y:auto}.pick .rivals{overflow:visible}.pick .foot{position:sticky;bottom:0;z-index:1}}
 @media(max-width:350px){.float{gap:5px;padding:0 11px 0 9px;font-size:14px}.float svg{width:20px;height:20px}#ruleschip{padding:0 9px}.rulesrow{gap:5px;padding:4px 10px;font-size:13.5px}.rulesrow em,.rulesrow b{font-size:13.5px}.rulesrow b{margin-left:3px}}
 @media(max-width:340px){.quick,.pick .quick{gap:5px}.quick button,.pick .quick button{font-size:12.5px;letter-spacing:-.01em}.quick button{padding:4px 3px}}
-.btn.auto,.wait.auto{position:relative;overflow:hidden}.wait.auto{border-radius:14px}.btn.auto::after,.wait.auto::after{content:"";position:absolute;left:0;bottom:0;height:5px;width:100%;background:var(--red);transform-origin:left;animation:fill var(--ms) linear both}@keyframes fill{from{transform:scaleX(0)}}
+.btn.auto,.wait.auto{position:relative;overflow:hidden}.wait.auto{border-radius:14px}.btn.auto::after,.wait.auto::after{content:"";position:absolute;left:0;bottom:0;height:5px;width:100%;background:var(--red);transform-origin:left;animation:fill var(--ms) linear var(--late,0s) both}@keyframes fill{from{transform:scaleX(0)}}
 .mini{width:38px;height:38px;flex:none;margin:-3px 8px -3px -6px}
 #call .callcup{display:block;overflow:visible;width:clamp(84px,23vh,200px);height:clamp(84px,23vh,200px);margin:0 auto 4px;filter:drop-shadow(0 12px 14px #0008);animation:lift .5s cubic-bezier(.2,1.5,.4,1)}@keyframes lift{from{transform:translateY(50px) rotate(14deg)}}
 /* The shake: a fast rattle (jig) that gives a little at the bottom of each stroke and stretches at the top, on a slower roll from side to side (lean) that the shadow follows. All of it grows with --amp, how hard the phone is shaken. */
@@ -182,13 +205,13 @@ html[data-photo] body::before{background:linear-gradient(#000000b3,#00000073 22%
 .shaking #shade{animation:shadejig .13s linear infinite,shadelean .29s ease-in-out infinite alternate}
 @keyframes shadelean{from{translate:calc(var(--amp)*-10px) 0}to{translate:calc(var(--amp)*10px) 0}}
 @keyframes shadejig{0%,50%{transform:scale(calc(.92 - var(--amp)*.03));opacity:.5}25%,75%{transform:scale(calc(.9 - var(--amp)*.07));opacity:.42}}
-.landed #jig{animation:land .44s linear}
-@keyframes land{0%{transform:translate(3px,-24px) rotate(2.5deg) scale(1,1);animation-timing-function:cubic-bezier(.5,0,1,.7)}13%{transform:translate(0,0) rotate(0deg) scale(1,1);animation-timing-function:ease-out}24%{transform:translate(0,0) rotate(0deg) scale(1.032,.952);animation-timing-function:ease-out}50%{transform:translate(0,-7px) rotate(-.6deg) scale(.992,1.014);animation-timing-function:ease-in}70%{transform:translate(0,0) rotate(0deg) scale(1.016,.98);animation-timing-function:ease-out}86%{transform:translate(0,-1px) rotate(0deg) scale(.998,1.003)}100%{transform:translate(0,0) rotate(0deg) scale(1,1)}}
-.landed #shade{animation:shadeland .44s linear}
-@keyframes shadeland{0%{transform:scale(.86);opacity:.44}13%{transform:scale(1.04);opacity:.68}50%{transform:scale(.97);opacity:.56}70%{transform:scale(1.01);opacity:.62}100%{transform:none;opacity:.6}}
+.landed #jig{animation:land .52s linear}
+@keyframes land{0%{transform:translate(3px,-24px) rotate(2.5deg) scale(1,1);animation-timing-function:ease-out}7%{transform:translate(6px,-84px) rotate(4.5deg) scale(.99,1.02);animation-timing-function:cubic-bezier(.6,0,1,.6)}17%{transform:translate(0,0) rotate(0deg) scale(1,1);animation-timing-function:ease-out}27%{transform:translate(0,0) rotate(0deg) scale(1.055,.925);animation-timing-function:ease-out}52%{transform:translate(0,-11px) rotate(-.8deg) scale(.988,1.02);animation-timing-function:ease-in}71%{transform:translate(0,0) rotate(0deg) scale(1.022,.972);animation-timing-function:ease-out}87%{transform:translate(0,-2px) rotate(0deg) scale(.997,1.004)}100%{transform:translate(0,0) rotate(0deg) scale(1,1)}}
+.landed #shade{animation:shadeland .52s linear}
+@keyframes shadeland{0%{transform:scale(.86);opacity:.44}7%{transform:scale(.74);opacity:.3}17%{transform:scale(1.07);opacity:.74}50%{transform:scale(.97);opacity:.56}70%{transform:scale(1.01);opacity:.62}100%{transform:none;opacity:.6}}
 /* The slam: a soft dark ring spreads from under the rim as the cup lands (the table gives a jolt at the same moment: thump in app.js) */
 #pulse{opacity:0;transform-origin:182px 392px;pointer-events:none}
-.landed #pulse{animation:pulse .4s cubic-bezier(.2,.7,.3,1) .05s}
+.landed #pulse{animation:pulse .44s cubic-bezier(.2,.7,.3,1) .09s}
 @keyframes pulse{0%{opacity:.6;transform:scale(.96)}35%{opacity:.42}100%{opacity:0;transform:scale(1.42)}}
 .idle #jig{animation:breathe 3.4s ease-in-out infinite;transform-origin:180px 420px}
 @keyframes breathe{0%,86%,100%{transform:none}89%{transform:rotate(-2.2deg)}93%{transform:rotate(2deg)}97%{transform:rotate(-1deg)}}

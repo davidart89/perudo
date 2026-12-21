@@ -179,7 +179,7 @@ const Learn = (() => {
     const v = view(), { t, g, i } = v, out = []; if (g.winner != null || i < 0 || !g.left[i]) return out;
     const add = (kind, key) => { key = kind + ':' + key; const lv = C.lv[key] || level(kind, v.round); if (lv && !C.done[key]) out.push({ kind, key, lv }); };
     if (t.phase === 'open') {
-      if (viewed !== t.rid || !holdUp().full || !v.last || !verdict(g)) return out; const c = counted(v);
+      if (viewed !== t.rid || !holdUp().full || !v.last || !verdict(g) || !tallyDone()) return out; const c = counted(v); // the coach waits for the count to finish
       add('reveal', t.rid); if (!C.lv['reveal:' + t.rid] && !out.length && c.wild && c.own < v.last.q && c.held) add('wild', t.rid); return out;
     }
     if (t.phase !== 'roll' || shaking) return out;
@@ -201,7 +201,7 @@ const Learn = (() => {
   }
   function hint() { // the Hint button: what should I do? Same odds the bots use, from your own dice alone
     const v = view(), { t, g, i } = v; let s, ring = ''; if (cur && cur.kind !== 'hint') { C.done[cur.key] = 1; keep(); } // asking takes the place of whatever the coach was saying
-    if (t.phase === 'open') s = v.last && verdict(g) && holdUp().full ? TEXT.reveal(v, 'light').say[0] : 'The dice are being counted.';
+    if (t.phase === 'open') s = v.last && verdict(g) && holdUp().full && tallyDone() ? TEXT.reveal(v, 'light').say[0] : 'The dice are being counted.';
     else if (cup.rid !== t.rid || cup.phase === 'ready') { s = 'Roll your dice: tap Roll or shake the phone.'; ring = '[data-a=roll]'; }
     else if (waiting().length) s = `Wait for ${v.name} to roll.`;
     else if (turn(g) !== i) s = v.last ? `Your bid is in. Wait for ${v.name} to bid higher or call Dudo!` : `${v.name} opens this round. Peek at your dice while you wait.`;
@@ -236,7 +236,7 @@ const Learn = (() => {
   $('#hint').onclick = () => { Sound.init(); if (practising()) hint(); };
   // The game waits for the coach: Rookie holds its bid while your dice are being explained, and a reveal stays up until you have read it.
   coachWait = () => {
-    if (!practising() || !C || C.game !== Table.t.game) return practising(); const m = moments()[0]; if (!m || !WAITS.includes(m.kind)) return false;
+    if (!practising() || !C || C.game !== Table.t.game) return practising(); if (counting()) return true; const m = moments()[0]; if (!m || !WAITS.includes(m.kind)) return false;
     return Table.t.phase === 'open' || !C.at[m.key] || Date.now() - C.at[m.key] < PATIENCE; // someone who ignores the coach isn't left waiting for ever
   };
   function ended() { // the practice game is over: a short summary and the four ways on
