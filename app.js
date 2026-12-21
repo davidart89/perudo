@@ -99,7 +99,10 @@ const DOWN = 'cubic-bezier(.11,0,.5,0)', UP = 'cubic-bezier(.5,1,.89,1)'; // fal
 const KNOCK = 240, GAP = 45, G = 1664; // ms from the lift to the first die knocking the table, and between dice: Sound.reveal clicks at the same moments (sound.js). G: how fast dice fall, in table units a second, squared
 let posed = null, sweep = 0, landing = 0, amp = 1, lifting = null, squash = null, settled = '', flips = 0;
 function swing(a, now) { amp = now ? a : amp * .55 + a * .45; stage.style.setProperty('--amp', amp.toFixed(2)); } // how hard the cup is being shaken
-function thump() { if (!still() && document.body.animate) document.body.animate([{ transform: 'none' }, { transform: 'translateY(3px)' }, { transform: 'translateY(-1px)' }, { transform: 'none' }], { duration: 200, delay: 50, easing: 'ease-out' }); } // the table takes the slam
+function thump() { // the table takes the slam: a jolt down and a small bounce back, harder after a harder shake
+  const a = Math.max(.7, Math.min(1.3, amp)), y = n => `translateY(${(n * a).toFixed(1)}px)`; if (still() || !document.body.animate) return;
+  document.body.animate([{ transform: 'none' }, { transform: y(3.6), offset: .22 }, { transform: y(-1.6), offset: .55 }, { transform: y(.6), offset: .8 }, { transform: 'none' }], { duration: 260, delay: 50, easing: 'ease-out' });
+}
 function press(frames, ms, delay) { if (squash) squash.cancel(); squash = jig.animate(frames.map(([o, x, y]) => ({ offset: o, transform: sq(x, y), transformOrigin: '180px 432px' })), { duration: ms, delay: delay || 0, easing: 'ease-out' }); }
 function pose() {
   const c = stage.classList, to = c.contains('open') ? 'open' : c.contains('peek') ? 'peek' : 'down', from = posed; posed = to;
