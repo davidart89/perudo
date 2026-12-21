@@ -91,7 +91,7 @@ const Table = (() => {
   };
   const sendT = () => T && !local() && Net.send('table', T, true);
   function sendMe(extra) {
-    if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name || 'Guest', cup: me.cup, mark: me.mark, bones: me.bones, bots: 2, rules: 2, dim: document.hidden ? 1 : 0, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
+    if (!seat) return; mine = Object.assign(mine || {}, extra, { id: me.id, name: me.name || 'Guest', cup: me.cup, mark: me.mark, bones: me.bones, bots: 3, rules: 2, dim: document.hidden ? 1 : 0, room: seat.room, joined: seat.joined, ts: Math.max(Date.now(), ((mine && mine.ts) || 0) + 1) });
     P[me.id] = mine; if (!local()) Net.send('p/' + me.id, mine, true);
   }
   function put(patch) { // change the shared table and tell everyone
@@ -106,7 +106,7 @@ const Table = (() => {
   const sendBot = p => { p.ts = Math.max(Date.now(), (p.ts || 0) + 1); p.seen = Date.now(); Net.send('p/' + p.id, Object.assign({}, p, { hand: undefined, seen: undefined }), true); };
   const saveCrew = () => store.set('crew', { room: T.room, notes: Object.fromEntries(Object.entries(P).filter(([id]) => isBot(id))) });
   let crewKey = '';
-  // Each phone's note says which bots it can play: bots 1 is the first five, 2 knows the six added in 2.7 (`since` in brain.js).
+  // Each phone's note says which bots it can play: bots 1 is the first five, 2 knows the six added in 2.7, 3 the three Beginners added in 3.8 (`since` in brain.js).
   // A phone on an older version shows a newer bot as an ordinary player and would never move for it, so it must not be the one playing them.
   const since = k => (Brain.BOTS[k] || {}).since || 1, fit = p => !!p && (p.bots || 0) >= Math.max(1, ...((T && T.bots) || []).map(b => since(b.k)));
   function crew() { // the keeper speaks for the bots

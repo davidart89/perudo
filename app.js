@@ -683,11 +683,16 @@ function openButtons(g, i, h, v) {
   } else main = i < 0 || !g.left[i] ? wait('Waiting for the loser') : `<button class="btn main" data-a="lose" data-i="${i}" data-rid="${t.rid}">I lost a die</button>`;
   return (v ? '' : '<p class="ask">Whoever lost taps to start the next round</p>') + `<div class="row">${faces}${main}</div>`;
 }
+// A bid on ones can follow a bigger number, which looks like a mistake until you know why: say so, and what beats it.
+function wildNote(l, o) {
+  if (!l || l.f !== 1 || o.palifico) return ''; const a = Rules.least(l, 1, o), b = Math.min(...[2, 3, 4, 5, 6].map(f => Rules.least(l, f, o)).filter(n => n != null)), ways = [a != null ? Rules.say(a, 1) : '', isFinite(b) ? `${b} of another face` : ''].filter(Boolean);
+  return `<p class="ask wildnote">Ones are wild, so they count double.${ways.length ? ` Beat it with ${ways.join(' or ')}.` : ''}</p>`;
+}
 function bidPicker(g, peekB) {
-  const l = lastBid(), o = bidRules(g), fs = l && o.palifico && !o.free ? [l.f] : Rules.faces(o); if (l && o.palifico && !o.free && choice && choice.f !== l.f) choice = null; if (!choice) choice = Rules.suggest(l, o, cup.dice.map(d => d.f));
+  const l = lastBid(), o = bidRules(g), fs = l && o.palifico && !o.free ? [l.f] : [...Rules.faces(o)].sort((a, b) => a - b); /* shown in counting order, ones first */ if (l && o.palifico && !o.free && choice && choice.f !== l.f) choice = null; if (!choice) choice = Rules.suggest(l, o, cup.dice.map(d => d.f));
   if (!choice) return peekB + '<p class="ask">No higher bid is possible. Call Dudo!</p>';
   const r = Rules.canBid(l, choice, o), low = lowest(l, choice.f, o); // minus stops at the fewest dice this table's rules allow on that face
-  return `<div class="picker ${fs.length > 5 ? 'six' : ''}"><div class="step"><button data-a="q" data-d="-1" aria-label="Fewer dice" ${choice.q <= low ? 'disabled' : ''}>−</button><b>${choice.q}</b><button data-a="q" data-d="1" aria-label="More dice" ${choice.q >= g.total ? 'disabled' : ''}>+</button></div><div class="dfaces">${fs.map(f => `<button data-a="f" data-f="${f}" aria-pressed="${choice.f === f}" aria-label="${Rules.NAMES[f]}"><img src="${myDie(f)}" alt=""></button>`).join('')}</div></div>${r.ok ? '' : `<p class="ask">${r.why}</p>`}
+  return `<div class="picker ${fs.length > 5 ? 'six' : ''}"><div class="step"><button data-a="q" data-d="-1" aria-label="Fewer dice" ${choice.q <= low ? 'disabled' : ''}>−</button><b>${choice.q}</b><button data-a="q" data-d="1" aria-label="More dice" ${choice.q >= g.total ? 'disabled' : ''}>+</button></div><div class="dfaces">${fs.map(f => `<button data-a="f" data-f="${f}" aria-pressed="${choice.f === f}" aria-label="${Rules.NAMES[f]}"><img src="${myDie(f)}" alt=""></button>`).join('')}</div></div>${r.ok ? wildNote(l, o) : `<p class="ask">${r.why}</p>`}
     <div class="row">${peekB}<button class="btn main" data-a="bid" data-rid="${Table.t.rid}" data-n="${Table.t.bids.length}" ${r.ok ? '' : 'disabled'}>Bid ${Rules.say(choice.q, choice.f)}</button></div>`;
 }
 // The fewest dice for a bid on this face; for a face that can't be bid at all right now, the fewest on any face.
